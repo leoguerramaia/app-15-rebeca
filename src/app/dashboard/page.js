@@ -270,7 +270,7 @@ export default function Dashboard() {
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || window.location.origin;
     const slug = guest.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
     const rsvpLink = `${baseUrl}/rsvp/${slug}-${guest.id}`;
-    const videoLink = `${baseUrl}/Convite%2015%20Anos%20Rebeca.mp4`;
+    const videoLink = `${baseUrl}/convite?confirmacao=${encodeURIComponent(rsvpLink)}`;
     
     let message = '';
     if (isQrCode) {
