@@ -6,6 +6,13 @@ export default function ConvitePage() {
   const [confirmationLink, setConfirmationLink] = useState('');
   const [videoFinished, setVideoFinished] = useState(false);
 
+  const handleVideoEnded = () => {
+    setVideoFinished(true);
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
+
   useEffect(() => {
     const rawLink = new URLSearchParams(window.location.search).get('confirmacao');
     if (!rawLink) return;
@@ -39,7 +46,7 @@ export default function ConvitePage() {
             controls
             playsInline
             preload="metadata"
-            onEnded={() => setVideoFinished(true)}
+            onEnded={handleVideoEnded}
             aria-label="Vídeo-convite Do Aniversário Da Rebeca"
           >
             <source src="/Convite%2015%20Anos%20Rebeca.mp4" type="video/mp4" />
