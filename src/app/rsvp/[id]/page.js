@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState, Suspense, useRef } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { CheckCircle2, XCircle, Calendar, MapPin, Flower2, Sparkles } from 'lucide-react';
@@ -12,6 +13,8 @@ function RsvpContent() {
   const [guest, setGuest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [responded, setResponded] = useState(false);
+  const [downloadingInvitation, setDownloadingInvitation] = useState(false);
+  const qrCodeRef = useRef(null);
 
   useEffect(() => {
     if (slugParam) {
@@ -70,6 +73,101 @@ function RsvpContent() {
     }
   };
 
+  const handleDownloadInvitation = async () => {
+    const svg = qrCodeRef.current?.querySelector('svg');
+    if (!guest || !svg) return;
+
+    setDownloadingInvitation(true);
+    let qrSvgUrl;
+    let invitationUrl;
+    try {
+      const loadImage = (src) => new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error('Não foi possível carregar a imagem do convite.'));
+        image.src = src;
+      });
+
+      const svgBlob = new Blob(
+        [new XMLSerializer().serializeToString(svg)],
+        { type: 'image/svg+xml;charset=utf-8' }
+      );
+      qrSvgUrl = URL.createObjectURL(svgBlob);
+
+      const [art, qrImage] = await Promise.all([
+        loadImage('/images/Convite%20Rebeca%209x16.jpeg'),
+        loadImage(qrSvgUrl)
+      ]);
+      const canvas = document.createElement('canvas');
+      canvas.width = art.naturalWidth;
+      canvas.height = art.naturalHeight;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Não foi possível preparar o convite.');
+
+      context.drawImage(art, 0, 0, canvas.width, canvas.height);
+
+      const padding = Math.round(canvas.width * 0.025);
+      const qrSize = Math.round(canvas.width * 0.2);
+      const labelHeight = Math.round(canvas.width * 0.055);
+      const cardWidth = qrSize + padding * 2;
+      const cardHeight = qrSize + padding * 2 + labelHeight;
+      const cardX = (canvas.width - cardWidth) / 2;
+      const cardY = canvas.height - cardHeight - Math.round(canvas.height * 0.025);
+
+      context.save();
+      context.shadowColor = 'rgba(11, 29, 58, 0.22)';
+      context.shadowBlur = Math.round(canvas.width * 0.012);
+      context.shadowOffsetY = Math.round(canvas.width * 0.006);
+      context.fillStyle = '#FFFFFF';
+      context.beginPath();
+      if (context.roundRect) {
+        context.roundRect(cardX, cardY, cardWidth, cardHeight, Math.round(canvas.width * 0.018));
+      } else {
+        context.rect(cardX, cardY, cardWidth, cardHeight);
+      }
+      context.fill();
+      context.restore();
+
+      context.strokeStyle = '#C2A24A';
+      context.lineWidth = Math.max(2, Math.round(canvas.width * 0.003));
+      context.stroke();
+
+      context.fillStyle = '#0B1D3A';
+      context.font = `600 ${Math.round(canvas.width * 0.019)}px Arial, sans-serif`;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText('QR Code Pessoal', canvas.width / 2, cardY + labelHeight / 2, cardWidth - padding);
+
+      context.imageSmoothingEnabled = false;
+      context.drawImage(qrImage, cardX + padding, cardY + labelHeight, qrSize, qrSize);
+
+      const imageBlob = await new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('Não foi possível gerar o arquivo para download.'));
+        }, 'image/png');
+      });
+      invitationUrl = URL.createObjectURL(imageBlob);
+      const link = document.createElement('a');
+      const guestSlug = guest.name.toLowerCase().normalize('NFD')
+        .replace(/[\\u0300-\\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)+/g, '');
+      link.href = invitationUrl;
+      link.download = `convite-rebeca-${guestSlug}-qr.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (error) {
+      console.error('Erro ao gerar convite com QR Code:', error);
+      alert('Não foi possível gerar o convite. Tente novamente.');
+    } finally {
+      if (qrSvgUrl) URL.revokeObjectURL(qrSvgUrl);
+      if (invitationUrl) URL.revokeObjectURL(invitationUrl);
+      setDownloadingInvitation(false);
+    }
+  };
+
   const handleResponse = async (status) => {
     if (!guest) return;
 
@@ -114,8 +212,7 @@ function RsvpContent() {
   const isConfirmed = guest.attendance_status === 'confirmado' || (guest.confirmed && !guest.attendance_status);
   const isRefused = guest.attendance_status === 'recusado';
 
-  const qrCardText = `EVENTO: Aniversário 15 Anos Rebeca Guerra\nCONVIDADO: ${guest.name}\nSTATUS: Pessoal e Intransferível`;
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(qrCardText)}`;
+  const qrCodeValue = guest.qr_code || `EVENTO: Aniversário 15 Anos Rebeca Guerra | CONVIDADO: ${guest.name} | STATUS: Pessoal e Intransferível`;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#F4EFE6] via-[#F4EFE6] to-emerald-50 flex items-center justify-center p-3 sm:p-6 font-sans">
@@ -173,13 +270,22 @@ function RsvpContent() {
             </p>
             
             <div className="bg-white p-4 rounded-xl border border-green-200 shadow-sm max-w-[220px] mx-auto space-y-2">
-              <img src={qrImageUrl} alt="QR Code de Acesso" className="w-full h-auto rounded-lg" />
+              <div ref={qrCodeRef} className="mx-auto w-full" aria-label="QR Code De Acesso Pessoal">
+                <QRCodeSVG value={qrCodeValue} size={200} level="H" bgColor="#FFFFFF" fgColor="#0B1D3A" className="h-auto w-full" />
+              </div>
               <div className="text-[11px] text-slate-500 font-semibold leading-tight">
                 <p className="text-slate-800 font-bold">{guest.name}</p>
                 <p className="text-amber-600 mt-0.5">Pessoal E Intransferível</p>
               </div>
             </div>
 
+            <button
+              onClick={handleDownloadInvitation}
+              disabled={downloadingInvitation}
+              className="w-full inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#6B1D2B] px-5 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-[#7D2635] disabled:cursor-wait disabled:opacity-70"
+            >
+              <span>{downloadingInvitation ? 'Preparando O Convite...' : 'Baixar Convite Com QR Code'}</span>
+            </button>
             <button
               onClick={() => setResponded(false)}
               className="text-xs text-slate-500 underline hover:text-slate-700 font-medium"
