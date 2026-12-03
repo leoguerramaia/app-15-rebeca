@@ -94,7 +94,7 @@ export default function Dashboard() {
     const val = e.target.value;
     setFamilySizeInput(val);
     const num = parseInt(val);
-    if (!isNaN(num) && num > 0 && Num <= 15) {
+    if (!isNaN(num) && num > 0 && num <= 15) {
       const current = [...familyMembers];
       if (num > current.length) {
         const added = Array(num - current.length).fill(null).map(() => ({ name: '', category: 'adulto' }));
@@ -164,7 +164,10 @@ export default function Dashboard() {
     }
 
     const validMembers = familyMembers.filter(m => m.name.trim() !== '');
-    if (validMembers.length === 0) return;
+    if (validMembers.length === 0) {
+      alert('Informe A Quantidade E O Nome De Pelo Menos Um Membro.');
+      return;
+    }
 
     const groupIdentifier = `Família ${familyName.trim()}`;
     const rowsToInsert = validMembers.map(m => ({
@@ -184,6 +187,9 @@ export default function Dashboard() {
     if (!error && data) {
       setGuests([...data, ...guests]);
       setFamilyName(''); setFamilyPhone(''); setFamilySizeInput(''); setFamilyMembers([]); setFamilyCategoriaConvite('REGULARES'); setFamilyObservacao('Amiga Rebeca');
+    } else {
+      console.error('Erro ao cadastrar família:', error);
+      alert('Não Foi Possível Cadastrar A Família. Tente Novamente.');
     }
   };
 
