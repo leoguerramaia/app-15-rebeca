@@ -21,21 +21,21 @@ export default function ConvitePage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#0B1D3A] px-5 py-10 text-[#F4EFE6] sm:px-8">
-      <section className="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-4xl flex-col items-center justify-center gap-7">
+    <main className="min-h-[100svh] bg-[#0B1D3A] px-4 py-4 text-[#F4EFE6] sm:px-8 sm:py-6">
+      <section className="mx-auto flex min-h-[calc(100svh-2rem)] w-full max-w-4xl flex-col items-center justify-center gap-4">
         <div className="text-center">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-[#C2A24A]">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#C2A24A] sm:text-xs">
             Aniversário De 15 Anos
           </p>
-          <h1 className="font-serif text-3xl sm:text-5xl">Convite Da Rebeca</h1>
-          <p className="mt-3 text-sm text-[#F4EFE6]/75">
+          <h1 className="font-serif text-2xl sm:text-4xl">Convite Da Rebeca</h1>
+          <p className="mt-2 text-xs text-[#F4EFE6]/75 sm:text-sm">
             Assista Ao Vídeo E Confirme Sua Presença
           </p>
         </div>
 
-        <div className="w-full overflow-hidden rounded-3xl border border-[#C2A24A]/45 bg-[#2A4B7C]/35 shadow-2xl shadow-black/30">
+        <div className="h-[78svh] max-h-[720px] max-w-full aspect-[9/16] shrink-0 overflow-hidden rounded-3xl border border-[#C2A24A]/45 bg-[#2A4B7C]/35 shadow-2xl shadow-black/30">
           <video
-            className="aspect-video w-full bg-black"
+            className="h-full w-full bg-black object-contain"
             controls
             playsInline
             preload="metadata"
