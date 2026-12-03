@@ -14,6 +14,8 @@ function RsvpContent() {
   const [loading, setLoading] = useState(true);
   const [responded, setResponded] = useState(false);
   const [downloadingInvitation, setDownloadingInvitation] = useState(false);
+  const [familyGuests, setFamilyGuests] = useState([]);
+  const [updatingGuestId, setUpdatingGuestId] = useState(null);
   const qrCodeRef = useRef(null);
 
   useEffect(() => {
@@ -62,6 +64,14 @@ function RsvpContent() {
         console.error('Convidado não encontrado para o ID:', rawId);
       } else {
         setGuest(data);
+        if (data.family_group) {
+          const { data: members, error: familyError } = await supabase
+            .from('guests')
+            .select('*')
+            .eq('family_group', data.family_group)
+            .order('created_at', { ascending: true });
+          setFamilyGuests(!familyError && members?.length ? members : [data]);
+        }
         if (data.attendance_status && data.attendance_status !== 'pendente') {
           setResponded(true);
         }
@@ -73,9 +83,9 @@ function RsvpContent() {
     }
   };
 
-  const handleDownloadInvitation = async () => {
-    const svg = qrCodeRef.current?.querySelector('svg');
-    if (!guest || !svg) return;
+  const handleDownloadInvitation = async (targetGuest = guest, qrContainer = qrCodeRef.current) => {
+    const svg = qrContainer?.querySelector('svg');
+    if (!targetGuest || !svg) return;
 
     setDownloadingInvitation(true);
     let qrSvgUrl;
@@ -134,7 +144,7 @@ function RsvpContent() {
 
       context.fillStyle = '#0B1D3A';
       let nameFontSize = Math.round(canvas.width * 0.019);
-      const nameLabel = guest.name.trim();
+      const nameLabel = targetGuest.name.trim();
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       context.font = `600 ${nameFontSize}px Arial, sans-serif`;
@@ -155,7 +165,7 @@ function RsvpContent() {
       });
       invitationUrl = URL.createObjectURL(imageBlob);
       const link = document.createElement('a');
-      const guestSlug = guest.name.toLowerCase().normalize('NFD')
+      const guestSlug = targetGuest.name.toLowerCase().normalize('NFD')
         .replace(/[\\u0300-\\u036f]/g, '')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)+/g, '');
@@ -172,6 +182,43 @@ function RsvpContent() {
       if (invitationUrl) URL.revokeObjectURL(invitationUrl);
       setDownloadingInvitation(false);
     }
+  };
+
+  const handleFamilyResponse = async (member, status) => {
+    setUpdatingGuestId(member.id);
+    const { error } = await supabase
+      .from('guests')
+      .update({
+        attendance_status: status,
+        confirmed: status === 'confirmado'
+      })
+      .eq('id', member.id);
+
+    if (!error) {
+      const updatedMember = { ...member, attendance_status: status, confirmed: status === 'confirmado' };
+      setFamilyGuests(current => current.map(item => item.id === member.id ? updatedMember : item));
+      if (guest.id === member.id) setGuest(updatedMember);
+    } else {
+      alert('Não Foi Possível Salvar A Resposta. Tente Novamente.');
+    }
+    setUpdatingGuestId(null);
+  };
+
+  const handleFamilyReset = async (member) => {
+    setUpdatingGuestId(member.id);
+    const { error } = await supabase
+      .from('guests')
+      .update({ attendance_status: 'pendente', confirmed: false })
+      .eq('id', member.id);
+
+    if (!error) {
+      const updatedMember = { ...member, attendance_status: 'pendente', confirmed: false };
+      setFamilyGuests(current => current.map(item => item.id === member.id ? updatedMember : item));
+      if (guest.id === member.id) setGuest(updatedMember);
+    } else {
+      alert('Não Foi Possível Reabrir A Confirmação. Tente Novamente.');
+    }
+    setUpdatingGuestId(null);
   };
 
   const handleResponse = async (status) => {
@@ -245,7 +292,85 @@ function RsvpContent() {
           </div>
         </div>
 
-        {!responded || (!isConfirmed && !isRefused) ? (
+        {guest.family_group ? (
+          <div className="space-y-4 pt-2">
+            <div className="text-left">
+              <h2 className="text-lg font-semibold text-slate-800">Confirmação Individual Da Família</h2>
+              <p className="mt-1 text-sm text-slate-600">Cada pessoa responde no próprio nome. As respostas ficam registradas separadamente.</p>
+            </div>
+            {familyGuests.map((member) => {
+              const status = member.attendance_status || (member.confirmed ? 'confirmado' : 'pendente');
+              const isMemberConfirmed = status === 'confirmado';
+              const isMemberRefused = status === 'recusado';
+              const memberQrCode = member.qr_code || `EVENTO: Aniversário 15 Anos Rebeca Guerra | CONVIDADO: ${member.name} | STATUS: Pessoal e Intransferível`;
+
+              return (
+                <article key={member.id} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="font-semibold text-slate-800">{member.name}</h3>
+                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${isMemberConfirmed ? 'bg-green-100 text-green-800' : isMemberRefused ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
+                      {isMemberConfirmed ? 'Presença Confirmada' : isMemberRefused ? 'Não Poderá Ir' : 'Aguardando Resposta'}
+                    </span>
+                  </div>
+
+                  {!isMemberConfirmed && !isMemberRefused ? (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <button
+                        onClick={() => handleFamilyResponse(member, 'confirmado')}
+                        disabled={updatingGuestId === member.id}
+                        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 font-semibold text-white transition hover:bg-green-700 disabled:opacity-60"
+                      >
+                        <CheckCircle2 size={18} /> Sim, Poderei Ir
+                      </button>
+                      <button
+                        onClick={() => handleFamilyResponse(member, 'recusado')}
+                        disabled={updatingGuestId === member.id}
+                        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60"
+                      >
+                        <XCircle size={18} /> Não Poderei Ir
+                      </button>
+                    </div>
+                  ) : isMemberConfirmed ? (
+                    <div className="space-y-3 rounded-xl border border-green-200 bg-green-50 p-4 text-center">
+                      <p className="text-sm text-slate-700">Apresente Este QR Code Pessoal Na Portaria.</p>
+                      <div id={`family-qr-${member.id}`} className="mx-auto w-full max-w-[200px] rounded-xl border border-green-200 bg-white p-3">
+                        <QRCodeSVG value={memberQrCode} size={180} level="H" bgColor="#FFFFFF" fgColor="#0B1D3A" className="h-auto w-full" />
+                      </div>
+                      <button
+                        onClick={() => handleDownloadInvitation(member, document.getElementById(`family-qr-${member.id}`))}
+                        disabled={downloadingInvitation}
+                        className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#6B1D2B] px-5 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-[#7D2635] disabled:cursor-wait disabled:opacity-70"
+                      >
+                        {downloadingInvitation ? 'Preparando O Convite...' : `Baixar Convite De ${member.name}`}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 text-center">
+                      <p className="text-sm text-red-800">Resposta Registrada. Obrigado Por Avisar.</p>
+                      <button
+                        onClick={() => handleFamilyReset(member)}
+                        disabled={updatingGuestId === member.id}
+                        className="text-sm font-medium text-slate-600 underline hover:text-slate-800 disabled:opacity-60"
+                      >
+                        Alterar Resposta
+                      </button>
+                    </div>
+                  )}
+
+                  {isMemberConfirmed && (
+                    <button
+                      onClick={() => handleFamilyReset(member)}
+                      disabled={updatingGuestId === member.id}
+                      className="text-xs font-medium text-slate-500 underline hover:text-slate-700 disabled:opacity-60"
+                    >
+                      Alterar Resposta
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        ) : !responded || (!isConfirmed && !isRefused) ? (
           <div className="space-y-4 pt-2">
             <p className="text-sm font-semibold text-slate-700">Você Poderá Comparecer Ao Evento?</p>
             <div className="flex gap-4">
@@ -316,6 +441,7 @@ function RsvpContent() {
             </button>
           </div>
         )}
+
 
       </div>
     </div>
