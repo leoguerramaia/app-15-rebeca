@@ -133,10 +133,16 @@ function RsvpContent() {
       context.stroke();
 
       context.fillStyle = '#0B1D3A';
-      context.font = `600 ${Math.round(canvas.width * 0.019)}px Arial, sans-serif`;
+      let nameFontSize = Math.round(canvas.width * 0.019);
+      const nameLabel = guest.name.trim();
       context.textAlign = 'center';
       context.textBaseline = 'middle';
-      context.fillText('QR Code Pessoal', canvas.width / 2, cardY + labelHeight / 2, cardWidth - padding);
+      context.font = `600 ${nameFontSize}px Arial, sans-serif`;
+      while (context.measureText(nameLabel).width > cardWidth - padding && nameFontSize > 12) {
+        nameFontSize -= 1;
+        context.font = `600 ${nameFontSize}px Arial, sans-serif`;
+      }
+      context.fillText(nameLabel, canvas.width / 2, cardY + labelHeight / 2, cardWidth - padding);
 
       context.imageSmoothingEnabled = false;
       context.drawImage(qrImage, cardX + padding, cardY + labelHeight, qrSize, qrSize);
