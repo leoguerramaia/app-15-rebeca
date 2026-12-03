@@ -276,17 +276,17 @@ export default function Dashboard() {
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || window.location.origin;
     const slug = guest.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
     const rsvpLink = `${baseUrl}/rsvp/${slug}-${guest.id}`;
-    const videoLink = `${baseUrl}/convite?confirmacao=${encodeURIComponent(rsvpLink)}`;
+    const videoLink = `${baseUrl}/convite?id=${encodeURIComponent(guest.id)}`;
     
     let message = '';
     if (isQrCode) {
       const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(guest.qr_code)}`;
-      message = encodeURIComponent(`🎟️ *Aniversário 15 Anos Rebeca Guerra*\n\nOlá ${guest.name}! Sua presença está confirmada.\n\nQR Code de acesso (*pessoal e intransferível*):\n${qrImageUrl}\n\nDetalhes: ${rsvpLink}`);
+      message = encodeURIComponent(`Aniversário De 15 Anos Da Rebeca\n\nOlá, ${guest.name}! Sua presença está confirmada.\n\nEste é seu QR Code pessoal de acesso:\n${qrImageUrl}\n\nInformações do convite:\n${rsvpLink}`);
     } else if (familyMembersList && familyMembersList.length > 1) {
       const namesList = familyMembersList.map(m => m.name).join(', ');
-      message = encodeURIComponent(`🌹 *Um convite especial para vocês* 🌹\n\nOlá! A família ${namesList} está convidada, com muito carinho, para celebrar os 15 anos da Rebeca Guerra.\n\n🎬 *Assista ao vídeo-convite:*\n${videoLink}\n\n📅 Domingo, 7 de fevereiro de 2027, às 20h\n📍 Saint Germain\nAv. Ininga, 2070 — Fátima, Teresina — PI\n\n💌 Ao final do vídeo, cada pessoa pode confirmar individualmente se poderá ir.\n\nSe preferir, confirme também pelo link direto:\n${rsvpLink}\n\nEsperamos vocês! ✨`);
+      message = encodeURIComponent(`*Convite: 15 Anos Da Rebeca*\n\nOlá! ${namesList} estão convidados para comemorar os 15 anos da Rebeca.\n\nAssista ao vídeo-convite. Ao final, cada pessoa poderá confirmar sua presença:\n${videoLink}\n\nEsperamos vocês!`);
     } else {
-      message = encodeURIComponent(`🌹 *Um convite especial* 🌹\n\nOlá, ${guest.name}! Com muito carinho, convidamos você para celebrar os 15 anos da Rebeca Guerra.\n\n🎬 *Assista ao vídeo-convite:*\n${videoLink}\n\n📅 Domingo, 7 de fevereiro de 2027, às 20h\n📍 Saint Germain\nAv. Ininga, 2070 — Fátima, Teresina — PI\n\n💌 Ao final do vídeo, toque em *Confirmar Presença*.\n\nSe preferir, confirme também pelo link direto:\n${rsvpLink}\n\nEsperamos você! ✨`);
+      message = encodeURIComponent(`*Convite: 15 Anos Da Rebeca*\n\nOlá, ${guest.name}! Será uma alegria comemorar os 15 anos da Rebeca com você.\n\nAssista ao vídeo-convite e confirme sua presença ao final:\n${videoLink}\n\nEsperamos você!`);
     }
 
     if (familyMembersList && familyMembersList.length > 1) {
