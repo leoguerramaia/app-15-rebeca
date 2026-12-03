@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 
 export default function ConvitePage() {
   const [confirmationLink, setConfirmationLink] = useState('');
@@ -14,17 +15,47 @@ export default function ConvitePage() {
   };
 
   useEffect(() => {
-    const rawLink = new URLSearchParams(window.location.search).get('confirmacao');
-    if (!rawLink) return;
+    let isActive = true;
 
-    try {
-      const destination = new URL(rawLink, window.location.origin);
-      if (destination.origin === window.location.origin && destination.pathname.startsWith('/rsvp/')) {
-        setConfirmationLink(destination.href);
+    const loadConfirmationLink = async () => {
+      const params = new URLSearchParams(window.location.search);
+      const rawLink = params.get('confirmacao');
+
+      if (rawLink) {
+        try {
+          const destination = new URL(rawLink, window.location.origin);
+          if (destination.origin === window.location.origin && destination.pathname.startsWith('/rsvp/')) {
+            setConfirmationLink(destination.href);
+            return;
+          }
+        } catch {
+          // Continue to the short guest identifier when an older link is invalid.
+        }
       }
-    } catch {
-      setConfirmationLink('');
-    }
+
+      const invitedGuestId = params.get('id');
+      if (!invitedGuestId) return;
+
+      const { data: invitedGuest, error } = await supabase
+        .from('guests')
+        .select('id, name')
+        .eq('id', invitedGuestId)
+        .maybeSingle();
+
+      if (isActive && !error && invitedGuest) {
+        const slug = invitedGuest.name.toLowerCase()
+          .normalize('NFD')
+          .replace(/[\\u0300-\\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)+/g, '');
+        setConfirmationLink(window.location.origin + '/rsvp/' + slug + '-' + invitedGuest.id);
+      }
+    };
+
+    loadConfirmationLink();
+    return () => {
+      isActive = false;
+    };
   }, []);
 
   return (
