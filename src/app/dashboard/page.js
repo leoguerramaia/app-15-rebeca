@@ -284,9 +284,9 @@ export default function Dashboard() {
       message = encodeURIComponent(`🎟️ *Aniversário 15 Anos Rebeca Guerra*\n\nOlá ${guest.name}! Sua presença está confirmada.\n\nQR Code de acesso (*pessoal e intransferível*):\n${qrImageUrl}\n\nDetalhes: ${rsvpLink}`);
     } else if (familyMembersList && familyMembersList.length > 1) {
       const namesList = familyMembersList.map(m => m.name).join(', ');
-      message = encodeURIComponent(`Olá! Convidamos você e sua família (${namesList}) para celebrar o Aniversário 15 Anos Rebeca Guerra.\n\nAssista ao vídeo-convite:\n${videoLink}\n\nConfirme sua presença:\n${rsvpLink}`);
+      message = encodeURIComponent(`🌹 *Um convite especial para vocês* 🌹\n\nOlá! A família ${namesList} está convidada, com muito carinho, para celebrar os 15 anos da Rebeca Guerra.\n\n🎬 *Assista ao vídeo-convite:*\n${videoLink}\n\n📅 Domingo, 7 de fevereiro de 2027, às 20h\n📍 Saint Germain\nAv. Ininga, 2070 — Fátima, Teresina — PI\n\n💌 Ao final do vídeo, toque em *Confirmar Presença*.\n\nSe preferir, confirme também pelo link direto:\n${rsvpLink}\n\nEsperamos vocês! ✨`);
     } else {
-      message = encodeURIComponent(`Olá ${guest.name}! Convidamos você para celebrar o Aniversário 15 Anos Rebeca Guerra.\n\nAssista ao vídeo-convite:\n${videoLink}\n\nConfirme sua presença:\n${rsvpLink}`);
+      message = encodeURIComponent(`🌹 *Um convite especial* 🌹\n\nOlá, ${guest.name}! Com muito carinho, convidamos você para celebrar os 15 anos da Rebeca Guerra.\n\n🎬 *Assista ao vídeo-convite:*\n${videoLink}\n\n📅 Domingo, 7 de fevereiro de 2027, às 20h\n📍 Saint Germain\nAv. Ininga, 2070 — Fátima, Teresina — PI\n\n💌 Ao final do vídeo, toque em *Confirmar Presença*.\n\nSe preferir, confirme também pelo link direto:\n${rsvpLink}\n\nEsperamos você! ✨`);
     }
 
     if (familyMembersList && familyMembersList.length > 1) {
