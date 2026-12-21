@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { QRCodeSVG } from 'qrcode.react';
 import * as XLSX from 'xlsx';
-import { Trash2, CheckCircle, Clock, Send, Users, User, ChevronDown, ChevronUp, XCircle, Edit3, QrCode, LogOut, Shield, Filter, Printer, Sparkles, Flower2, Check, AlertTriangle, UserCheck, UserX, Award, Bookmark, FileSpreadsheet, Eye } from 'lucide-react';
+import { Trash2, CheckCircle, Clock, Send, Users, User, UserPlus, ChevronDown, ChevronUp, XCircle, Edit3, QrCode, LogOut, Shield, Filter, Printer, Sparkles, Flower2, Check, AlertTriangle, UserCheck, UserX, Award, Bookmark, FileSpreadsheet, Eye } from 'lucide-react';
 
 export default function Dashboard() {
   const router = useRouter();
@@ -988,10 +988,10 @@ export default function Dashboard() {
                             <td className="p-2.5"><span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">{confirmedCount}/{members.length} Conf.</span></td>
                             <td className="p-2.5 text-[11px] text-slate-500 truncate" colSpan="1">{members[0]?.observacao || '—'}</td>
                             <td className="p-2.5 text-right space-x-1.5 whitespace-nowrap" colSpan="2">
-                              <button onClick={() => startAddingFamilyMember(groupKey, members)} className="bg-amber-100 text-amber-800 px-2 py-1 rounded-md text-[11px] font-bold" title="Adicionar uma pessoa a este grupo">+ Membro</button>
-                              <button onClick={() => startEditingFamilyGroup(groupKey, members)} className="bg-blue-100 text-blue-700 px-2 py-1 rounded-md text-[11px] font-bold">Editar</button>
-                              <button onClick={() => sendWhatsApp(members[0], members, false)} className="bg-emerald-600 text-white px-2 py-1 rounded-md text-[11px] font-medium"><Send size={11} className="inline mr-1"/> Convite</button>
-                              <button onClick={() => deleteFamilyGroup(groupKey)} className="p-1 text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
+                              <button onClick={() => startAddingFamilyMember(groupKey, members)} className="guest-row-action bg-amber-100 text-amber-800" title="Adicionar membro à família" aria-label={`Adicionar membro à família ${groupKey}`}><UserPlus size={16} /></button>
+                              <button onClick={() => startEditingFamilyGroup(groupKey, members)} className="guest-row-action bg-blue-100 text-blue-700" title="Editar dados da família" aria-label={`Editar família ${groupKey}`}><Edit3 size={16} /></button>
+                              <button onClick={() => sendWhatsApp(members[0], members, false)} className="guest-row-action bg-emerald-600 text-white" title="Enviar convite pelo WhatsApp" aria-label={`Enviar convite para a família ${groupKey}`}><Send size={16} /></button>
+                              <button onClick={() => deleteFamilyGroup(groupKey)} className="guest-row-action text-red-500 hover:text-red-700" title="Excluir família" aria-label={`Excluir família ${groupKey}`}><Trash2 size={16} /></button>
                             </td>
                           </tr>
                           {isExpanded && members.map(m => {
@@ -1051,10 +1051,10 @@ export default function Dashboard() {
                             <td className="p-2.5"><span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">{confirmedCount}/{members.length} Conf.</span></td>
                             <td className="p-2.5 text-[11px] text-slate-500 truncate" colSpan="1">{members[0]?.observacao || '—'}</td>
                             <td className="p-2.5 text-right space-x-1.5 whitespace-nowrap" colSpan="2">
-                              <button onClick={() => startAddingFamilyMember(groupKey, members)} className="bg-amber-100 text-amber-800 px-2 py-1 rounded-md text-[11px] font-bold" title="Adicionar uma pessoa a este grupo">+ Membro</button>
-                              <button onClick={() => startEditingFamilyGroup(groupKey, members)} className="bg-blue-100 text-blue-700 px-2 py-1 rounded-md text-[11px] font-bold">Editar</button>
-                              <button onClick={() => sendWhatsApp(members[0], members, false)} className="bg-emerald-600 text-white px-2 py-1 rounded-md text-[11px] font-medium"><Send size={11} className="inline mr-1"/> Convite</button>
-                              <button onClick={() => deleteFamilyGroup(groupKey)} className="p-1 text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
+                              <button onClick={() => startAddingFamilyMember(groupKey, members)} className="guest-row-action bg-amber-100 text-amber-800" title="Adicionar membro à família" aria-label={`Adicionar membro à família ${groupKey}`}><UserPlus size={16} /></button>
+                              <button onClick={() => startEditingFamilyGroup(groupKey, members)} className="guest-row-action bg-blue-100 text-blue-700" title="Editar dados da família" aria-label={`Editar família ${groupKey}`}><Edit3 size={16} /></button>
+                              <button onClick={() => sendWhatsApp(members[0], members, false)} className="guest-row-action bg-emerald-600 text-white" title="Enviar convite pelo WhatsApp" aria-label={`Enviar convite para a família ${groupKey}`}><Send size={16} /></button>
+                              <button onClick={() => deleteFamilyGroup(groupKey)} className="guest-row-action text-red-500 hover:text-red-700" title="Excluir família" aria-label={`Excluir família ${groupKey}`}><Trash2 size={16} /></button>
                             </td>
                           </tr>
                           {isExpanded && members.map(m => {
@@ -1104,12 +1104,12 @@ export default function Dashboard() {
                           <td className="p-2.5"><div className="w-8 h-8 bg-white p-0.5 border rounded-md"><QRCodeSVG value={guest.qr_code} size={64} style={{ width: '100%', height: '100%' }} /></div></td>
                           <td className="p-2.5 text-right space-x-1 whitespace-nowrap">
                             {st.toLowerCase() === 'confirmado' ? (
-                              <button onClick={() => sendWhatsApp(guest, null, true)} className="bg-purple-600 text-white px-2 py-1 rounded-md text-[11px] font-medium"><QrCode size={11} className="inline mr-1"/> QR</button>
+                              <button onClick={() => sendWhatsApp(guest, null, true)} className="guest-row-action bg-purple-600 text-white" title="Enviar QR Code pelo WhatsApp" aria-label={`Enviar QR Code de ${guest.name}`}><QrCode size={16} /></button>
                             ) : (
-                              <button onClick={() => sendWhatsApp(guest, null, false)} className="bg-emerald-600 text-white px-2 py-1 rounded-md text-[11px] font-medium"><Send size={11} className="inline mr-1"/> Convite</button>
+                              <button onClick={() => sendWhatsApp(guest, null, false)} className="guest-row-action bg-emerald-600 text-white" title="Enviar convite pelo WhatsApp" aria-label={`Enviar convite para ${guest.name}`}><Send size={16} /></button>
                             )}
-                            <button onClick={() => startEditing(guest)} className="p-1 text-blue-400 hover:text-blue-600"><Edit3 size={14} /></button>
-                            <button onClick={() => deleteGuest(guest.id)} className="p-1 text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
+                            <button onClick={() => startEditing(guest)} className="guest-row-action bg-blue-100 text-blue-700" title="Editar convidado" aria-label={`Editar ${guest.name}`}><Edit3 size={16} /></button>
+                            <button onClick={() => deleteGuest(guest.id)} className="guest-row-action text-red-500 hover:text-red-700" title="Excluir convidado" aria-label={`Excluir ${guest.name}`}><Trash2 size={16} /></button>
                           </td>
                         </tr>
                       );
@@ -1131,12 +1131,12 @@ export default function Dashboard() {
                           <td className="p-2.5"><div className="w-8 h-8 bg-white p-0.5 border rounded-md"><QRCodeSVG value={guest.qr_code} size={64} style={{ width: '100%', height: '100%' }} /></div></td>
                           <td className="p-2.5 text-right space-x-1 whitespace-nowrap">
                             {st.toLowerCase() === 'confirmado' ? (
-                              <button onClick={() => sendWhatsApp(guest, null, true)} className="bg-purple-600 text-white px-2 py-1 rounded-md text-[11px] font-medium"><QrCode size={11} className="inline mr-1"/> QR</button>
+                              <button onClick={() => sendWhatsApp(guest, null, true)} className="guest-row-action bg-purple-600 text-white" title="Enviar QR Code pelo WhatsApp" aria-label={`Enviar QR Code de ${guest.name}`}><QrCode size={16} /></button>
                             ) : (
-                              <button onClick={() => sendWhatsApp(guest, null, false)} className="bg-emerald-600 text-white px-2 py-1 rounded-md text-[11px] font-medium"><Send size={11} className="inline mr-1"/> Convite</button>
+                              <button onClick={() => sendWhatsApp(guest, null, false)} className="guest-row-action bg-emerald-600 text-white" title="Enviar convite pelo WhatsApp" aria-label={`Enviar convite para ${guest.name}`}><Send size={16} /></button>
                             )}
-                            <button onClick={() => startEditing(guest)} className="p-1 text-blue-400 hover:text-blue-600"><Edit3 size={14} /></button>
-                            <button onClick={() => deleteGuest(guest.id)} className="p-1 text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
+                            <button onClick={() => startEditing(guest)} className="guest-row-action bg-blue-100 text-blue-700" title="Editar convidado" aria-label={`Editar ${guest.name}`}><Edit3 size={16} /></button>
+                            <button onClick={() => deleteGuest(guest.id)} className="guest-row-action text-red-500 hover:text-red-700" title="Excluir convidado" aria-label={`Excluir ${guest.name}`}><Trash2 size={16} /></button>
                           </td>
                         </tr>
                       );
