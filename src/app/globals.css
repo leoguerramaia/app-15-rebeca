@@ -288,3 +288,47 @@ body:has(.max-w-7xl) { background:#0B1D3A!important; }
 @media (max-width:700px) {
   .guest-table tbody { background:#0B1D3A!important; padding:12px!important; border-radius:18px!important; }
 }
+
+
+/* Ações compactas e acessíveis na lista de convidados */
+.guest-row-action {
+  display:inline-flex!important;
+  width:40px;
+  min-width:40px;
+  height:40px;
+  min-height:40px!important;
+  align-items:center;
+  justify-content:center;
+  padding:0!important;
+  border:1px solid rgb(11 29 58 / 10%)!important;
+  border-radius:12px!important;
+  line-height:1;
+  vertical-align:middle;
+}
+.guest-row-action:focus-visible {
+  outline:3px solid #C2A24A!important;
+  outline-offset:3px;
+}
+@media (max-width:700px) {
+  .guest-table tbody tr:not(.guest-family-summary) td:nth-child(8),
+  .guest-table .guest-family-summary td:nth-child(5) {
+    flex-wrap:nowrap!important;
+    justify-content:flex-end!important;
+    gap:8px!important;
+    overflow:visible!important;
+  }
+  .guest-table tbody tr:not(.guest-family-summary) td:nth-child(8)::before,
+  .guest-table .guest-family-summary td:nth-child(5)::before {
+    flex:0 0 auto;
+    white-space:nowrap;
+    margin-right:auto;
+  }
+  .guest-table .guest-row-action {
+    flex:0 0 40px;
+    width:40px;
+    min-width:40px;
+    height:40px;
+    min-height:40px!important;
+    border-radius:12px!important;
+  }
+}
