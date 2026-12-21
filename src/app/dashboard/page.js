@@ -35,6 +35,9 @@ export default function Dashboard() {
   const [familyMembers, setFamilyMembers] = useState([]);
   const [familyCategoriaConvite, setFamilyCategoriaConvite] = useState('REGULARES');
   const [familyObservacao, setFamilyObservacao] = useState('Amiga Rebeca');
+  const [addingFamilyMember, setAddingFamilyMember] = useState(null);
+  const [newFamilyMemberName, setNewFamilyMemberName] = useState('');
+  const [newFamilyMemberCategory, setNewFamilyMemberCategory] = useState('adulto');
 
   // Estados de Edição Individual / Membro
   const [editingGuest, setEditingGuest] = useState(null);
@@ -265,6 +268,76 @@ export default function Dashboard() {
     if (!error) setGuests(guests.filter(g => g.id !== id));
   };
 
+  const startAddingFamilyMember = (groupKey, members) => {
+    setAddingFamilyMember({
+      groupKey,
+      phone: members[0]?.phone || '',
+      categoriaConvite: members[0]?.categoria_convite || 'REGULARES',
+      observacao: members[0]?.observacao || 'Amiga Rebeca',
+      memberCount: members.length
+    });
+    setNewFamilyMemberName('');
+    setNewFamilyMemberCategory('adulto');
+    setExpandedFamilies(prev => ({ ...prev, [groupKey]: true }));
+  };
+
+  const addFamilyMember = async (e) => {
+    e.preventDefault();
+    if (!addingFamilyMember) return;
+
+    const memberName = newFamilyMemberName.trim();
+    if (!memberName) return;
+
+    if (addingFamilyMember.memberCount >= 15) {
+      alert('Este grupo já atingiu o limite de 15 membros.');
+      return;
+    }
+
+    const familyGroup = `Família ${addingFamilyMember.groupKey}`;
+    const duplicatedName = guests.some(guest =>
+      guest.family_group === familyGroup &&
+      guest.name.trim().toLocaleLowerCase() === memberName.toLocaleLowerCase()
+    );
+    if (duplicatedName) {
+      alert('Já existe um membro com esse nome neste grupo familiar.');
+      return;
+    }
+
+    const cleanName = memberName.replace(/[^a-zA-Z0-9 ]/g, '');
+    const { data, error } = await supabase
+      .from('guests')
+      .insert([{
+        name: memberName,
+        phone: addingFamilyMember.phone,
+        category: newFamilyMemberCategory,
+        family_group: familyGroup,
+        attendance_status: 'pendente',
+        confirmed: false,
+        categoria_convite: addingFamilyMember.categoriaConvite,
+        observacao: addingFamilyMember.observacao,
+        status_envio: false,
+        qr_code: `EVENTO: Aniversário 15 Anos Rebeca Guerra | CONVIDADO: ${cleanName} (${familyGroup}) | STATUS: Pessoal e Intransferível`
+      }])
+      .select()
+      .single();
+
+    if (error || !data) {
+      console.error('Erro ao adicionar membro à família:', error);
+      alert('Não foi possível adicionar o membro. Tente novamente.');
+      return;
+    }
+
+    setGuests(current => [data, ...current]);
+    setAddingFamilyMember(null);
+    setNewFamilyMemberName('');
+    setNewFamilyMemberCategory('adulto');
+  };
+
+  const deleteFamilyMember = async (id, memberName) => {
+    if (!confirm(`Excluir somente ${memberName} deste grupo familiar? Os demais membros serão mantidos.`)) return;
+    await deleteGuest(id);
+  };
+
   const deleteFamilyGroup = async (groupKey) => {
     if (!confirm('Remover família inteira?')) return;
     const { error } = await supabase.from('guests').delete().eq('family_group', `Família ${groupKey}`);
@@ -299,6 +372,19 @@ export default function Dashboard() {
     }
 
     window.open(`https://wa.me/55${cleanPhone}?text=${message}`, '_blank');
+  };
+
+  const renderInviteStatusBadge = (wasSent, isCompact = false) => {
+    if (!wasSent) return null;
+    const padding = isCompact ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-1 text-[10px]';
+    return (
+      <span
+        className={`inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 font-semibold ${padding}`}
+        title="Convite enviado pelo WhatsApp"
+      >
+        <Check size={isCompact ? 9 : 11} /> Enviado
+      </span>
+    );
   };
 
   const renderStatusBadge = (statusValue, isCompact = false) => {
@@ -752,6 +838,45 @@ export default function Dashboard() {
           </div>
         )}
 
+        {/* Modal para adicionar um membro individual a um grupo familiar */}
+        {addingFamilyMember && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+            <div className="bg-white max-w-md w-full p-6 rounded-2xl shadow-xl space-y-4">
+              <h2 className="text-xl font-bold text-slate-800">Adicionar membro à Família {addingFamilyMember.groupKey}</h2>
+              <p className="text-sm text-slate-500">
+                O novo convidado será incluído apenas neste grupo e usará o WhatsApp do responsável ({addingFamilyMember.phone}).
+              </p>
+              <form onSubmit={addFamilyMember} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Nome do convidado</label>
+                  <input
+                    type="text"
+                    value={newFamilyMemberName}
+                    onChange={(e) => setNewFamilyMemberName(e.target.value)}
+                    className="w-full border rounded-lg p-2.5 text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Categoria</label>
+                  <select
+                    value={newFamilyMemberCategory}
+                    onChange={(e) => setNewFamilyMemberCategory(e.target.value)}
+                    className="w-full border rounded-lg p-2.5 text-sm bg-white"
+                  >
+                    <option value="adulto">Adulto</option>
+                    <option value="crianca">Criança (&lt;9 Anos)</option>
+                  </select>
+                </div>
+                <div className="flex gap-2 pt-2">
+                  <button type="submit" className="flex-1 bg-amber-600 text-white py-2.5 rounded-lg font-medium text-sm">Adicionar membro</button>
+                  <button type="button" onClick={() => setAddingFamilyMember(null)} className="flex-1 bg-gray-100 py-2.5 rounded-lg font-medium text-sm">Cancelar</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
         {/* Abas de Cadastro com Observação (Select) e Categoria */}
         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
           <div className="flex gap-4 mb-6 border-b pb-4">
@@ -846,6 +971,7 @@ export default function Dashboard() {
                         return st.toLowerCase() === 'confirmado';
                       }).length;
                       const tipoConvite = members[0]?.categoria_convite || 'REGULARES';
+                      const sentCount = members.filter(member => member.status_envio === true).length;
                       return (
                         <Fragment key={groupKey}>
                           <tr className="guest-family-summary bg-amber-50/30 border-t-2 border-amber-100">
@@ -854,6 +980,7 @@ export default function Dashboard() {
                                 <button onClick={() => toggleExpandFamily(groupKey)} className="text-amber-600 bg-white p-1 rounded-md border">{isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}</button>
                                 <span className="truncate">Família {groupKey}</span>
                                 <span className="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded-full">{members.length} membros</span>
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${sentCount === members.length ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{sentCount}/{members.length} convites enviados</span>
                                 <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800">{tipoConvite}</span>
                               </div>
                             </td>
@@ -861,6 +988,7 @@ export default function Dashboard() {
                             <td className="p-2.5"><span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">{confirmedCount}/{members.length} Conf.</span></td>
                             <td className="p-2.5 text-[11px] text-slate-500 truncate" colSpan="1">{members[0]?.observacao || '—'}</td>
                             <td className="p-2.5 text-right space-x-1.5 whitespace-nowrap" colSpan="2">
+                              <button onClick={() => startAddingFamilyMember(groupKey, members)} className="bg-amber-100 text-amber-800 px-2 py-1 rounded-md text-[11px] font-bold" title="Adicionar uma pessoa a este grupo">+ Membro</button>
                               <button onClick={() => startEditingFamilyGroup(groupKey, members)} className="bg-blue-100 text-blue-700 px-2 py-1 rounded-md text-[11px] font-bold">Editar</button>
                               <button onClick={() => sendWhatsApp(members[0], members, false)} className="bg-emerald-600 text-white px-2 py-1 rounded-md text-[11px] font-medium"><Send size={11} className="inline mr-1"/> Convite</button>
                               <button onClick={() => deleteFamilyGroup(groupKey)} className="p-1 text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
@@ -874,15 +1002,21 @@ export default function Dashboard() {
                                 <td className="p-2.5 pl-6 text-slate-700 font-medium truncate" colSpan="2">{m.name}</td>
                                 <td className="p-2.5"><span className="text-[10px] px-1.5 py-0.5 bg-slate-100 rounded">{formattedCategory}</span></td>
                                 <td className="p-2.5 text-[11px] text-slate-500 truncate">{m.phone}</td>
-                                <td className="p-2.5">{renderStatusBadge(memberSt, true)}</td>
+                                <td className="p-2.5"><div className="flex flex-col items-start gap-1">{renderStatusBadge(memberSt, true)}{renderInviteStatusBadge(m.status_envio, true)}</div></td>
                                 <td className="p-2.5 text-[11px] text-slate-500 truncate">{m.observacao || '—'}</td>
                                 <td className="p-2.5"><div className="w-8 h-8 bg-white p-0.5 border rounded"><QRCodeSVG value={m.qr_code} size={64} style={{ width: '100%', height: '100%' }} /></div></td>
                                 <td className="p-2.5 text-right space-x-1 whitespace-nowrap">
+                                  <button
+                                    onClick={() => sendWhatsApp(m, null, false)}
+                                    className={`p-1 rounded ${m.status_envio ? 'text-emerald-700 bg-emerald-100' : 'text-white bg-emerald-600'}`}
+                                    title={m.status_envio ? 'Reenviar convite individual' : 'Enviar convite individual'}
+                                    aria-label={m.status_envio ? `Reenviar convite para ${m.name}` : `Enviar convite para ${m.name}`}
+                                  ><Send size={13}/></button>
                                   {memberSt.toLowerCase() === 'confirmado' && (
-                                    <button onClick={() => sendWhatsApp(m, null, true)} className="p-1 bg-purple-600 text-white rounded"><QrCode size={13}/></button>
+                                    <button onClick={() => sendWhatsApp(m, null, true)} className="p-1 bg-purple-600 text-white rounded" title="Enviar QR Code"><QrCode size={13}/></button>
                                   )}
-                                  <button onClick={() => startEditing(m)} className="p-1 text-blue-400"><Edit3 size={13}/></button>
-                                  <button onClick={() => deleteGuest(m.id)} className="p-1 text-red-400"><Trash2 size={13}/></button>
+                                  <button onClick={() => startEditing(m)} className="p-1 text-blue-400" title="Editar membro"><Edit3 size={13}/></button>
+                                  <button onClick={() => deleteFamilyMember(m.id, m.name)} className="p-1 text-red-400" title={`Excluir somente ${m.name} do grupo`} aria-label={`Excluir somente ${m.name} do grupo familiar`}><Trash2 size={13}/></button>
                                 </td>
                               </tr>
                             );
@@ -900,6 +1034,7 @@ export default function Dashboard() {
                         return st.toLowerCase() === 'confirmado';
                       }).length;
                       const tipoConvite = members[0]?.categoria_convite || 'POSSIBILIDADE';
+                      const sentCount = members.filter(member => member.status_envio === true).length;
                       return (
                         <Fragment key={groupKey}>
                           <tr className="bg-amber-50/30 border-t-2 border-amber-100">
@@ -908,6 +1043,7 @@ export default function Dashboard() {
                                 <button onClick={() => toggleExpandFamily(groupKey)} className="text-amber-600 bg-white p-1 rounded-md border">{isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}</button>
                                 <span className="truncate">Família {groupKey}</span>
                                 <span className="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded-full">{members.length} membros</span>
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${sentCount === members.length ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{sentCount}/{members.length} convites enviados</span>
                                 <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800">{tipoConvite}</span>
                               </div>
                             </td>
@@ -915,6 +1051,7 @@ export default function Dashboard() {
                             <td className="p-2.5"><span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">{confirmedCount}/{members.length} Conf.</span></td>
                             <td className="p-2.5 text-[11px] text-slate-500 truncate" colSpan="1">{members[0]?.observacao || '—'}</td>
                             <td className="p-2.5 text-right space-x-1.5 whitespace-nowrap" colSpan="2">
+                              <button onClick={() => startAddingFamilyMember(groupKey, members)} className="bg-amber-100 text-amber-800 px-2 py-1 rounded-md text-[11px] font-bold" title="Adicionar uma pessoa a este grupo">+ Membro</button>
                               <button onClick={() => startEditingFamilyGroup(groupKey, members)} className="bg-blue-100 text-blue-700 px-2 py-1 rounded-md text-[11px] font-bold">Editar</button>
                               <button onClick={() => sendWhatsApp(members[0], members, false)} className="bg-emerald-600 text-white px-2 py-1 rounded-md text-[11px] font-medium"><Send size={11} className="inline mr-1"/> Convite</button>
                               <button onClick={() => deleteFamilyGroup(groupKey)} className="p-1 text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
@@ -928,15 +1065,21 @@ export default function Dashboard() {
                                 <td className="p-2.5 pl-6 text-slate-700 font-medium truncate" colSpan="2">{m.name}</td>
                                 <td className="p-2.5"><span className="text-[10px] px-1.5 py-0.5 bg-slate-100 rounded">{formattedCategory}</span></td>
                                 <td className="p-2.5 text-[11px] text-slate-500 truncate">{m.phone}</td>
-                                <td className="p-2.5">{renderStatusBadge(memberSt, true)}</td>
+                                <td className="p-2.5"><div className="flex flex-col items-start gap-1">{renderStatusBadge(memberSt, true)}{renderInviteStatusBadge(m.status_envio, true)}</div></td>
                                 <td className="p-2.5 text-[11px] text-slate-500 truncate">{m.observacao || '—'}</td>
                                 <td className="p-2.5"><div className="w-8 h-8 bg-white p-0.5 border rounded"><QRCodeSVG value={m.qr_code} size={64} style={{ width: '100%', height: '100%' }} /></div></td>
                                 <td className="p-2.5 text-right space-x-1 whitespace-nowrap">
+                                  <button
+                                    onClick={() => sendWhatsApp(m, null, false)}
+                                    className={`p-1 rounded ${m.status_envio ? 'text-emerald-700 bg-emerald-100' : 'text-white bg-emerald-600'}`}
+                                    title={m.status_envio ? 'Reenviar convite individual' : 'Enviar convite individual'}
+                                    aria-label={m.status_envio ? `Reenviar convite para ${m.name}` : `Enviar convite para ${m.name}`}
+                                  ><Send size={13}/></button>
                                   {memberSt.toLowerCase() === 'confirmado' && (
-                                    <button onClick={() => sendWhatsApp(m, null, true)} className="p-1 bg-purple-600 text-white rounded"><QrCode size={13}/></button>
+                                    <button onClick={() => sendWhatsApp(m, null, true)} className="p-1 bg-purple-600 text-white rounded" title="Enviar QR Code"><QrCode size={13}/></button>
                                   )}
-                                  <button onClick={() => startEditing(m)} className="p-1 text-blue-400"><Edit3 size={13}/></button>
-                                  <button onClick={() => deleteGuest(m.id)} className="p-1 text-red-400"><Trash2 size={13}/></button>
+                                  <button onClick={() => startEditing(m)} className="p-1 text-blue-400" title="Editar membro"><Edit3 size={13}/></button>
+                                  <button onClick={() => deleteFamilyMember(m.id, m.name)} className="p-1 text-red-400" title={`Excluir somente ${m.name} do grupo`} aria-label={`Excluir somente ${m.name} do grupo familiar`}><Trash2 size={13}/></button>
                                 </td>
                               </tr>
                             );
@@ -956,7 +1099,7 @@ export default function Dashboard() {
                           <td className="p-2.5"><span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${guest.category === 'crianca' ? 'bg-purple-100 text-purple-700' : 'bg-slate-100'}`}>{formattedCategory}</span></td>
                           <td className="p-2.5"><span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">{tipoConvite}</span></td>
                           <td className="p-2.5 text-slate-600 text-[11px] truncate">{guest.phone}</td>
-                          <td className="p-2.5">{renderStatusBadge(st)}</td>
+                          <td className="p-2.5"><div className="flex flex-col items-start gap-1">{renderStatusBadge(st)}{renderInviteStatusBadge(guest.status_envio)}</div></td>
                           <td className="p-2.5 text-[11px] text-slate-500 truncate">{guest.observacao || '—'}</td>
                           <td className="p-2.5"><div className="w-8 h-8 bg-white p-0.5 border rounded-md"><QRCodeSVG value={guest.qr_code} size={64} style={{ width: '100%', height: '100%' }} /></div></td>
                           <td className="p-2.5 text-right space-x-1 whitespace-nowrap">
@@ -983,7 +1126,7 @@ export default function Dashboard() {
                           <td className="p-2.5"><span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${guest.category === 'crianca' ? 'bg-purple-100 text-purple-700' : 'bg-slate-100'}`}>{formattedCategory}</span></td>
                           <td className="p-2.5"><span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">{tipoConvite}</span></td>
                           <td className="p-2.5 text-slate-600 text-[11px] truncate">{guest.phone}</td>
-                          <td className="p-2.5">{renderStatusBadge(st)}</td>
+                          <td className="p-2.5"><div className="flex flex-col items-start gap-1">{renderStatusBadge(st)}{renderInviteStatusBadge(guest.status_envio)}</div></td>
                           <td className="p-2.5 text-[11px] text-slate-500 truncate">{guest.observacao || '—'}</td>
                           <td className="p-2.5"><div className="w-8 h-8 bg-white p-0.5 border rounded-md"><QRCodeSVG value={guest.qr_code} size={64} style={{ width: '100%', height: '100%' }} /></div></td>
                           <td className="p-2.5 text-right space-x-1 whitespace-nowrap">
