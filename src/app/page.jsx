@@ -21,8 +21,7 @@ export default function HomePage() {
   const [forgotPhone, setForgotPhone] = useState('');
 
   // Estados Convidado (WhatsApp OTP Automático)
-  const [phoneInput, setPhoneInput] = useState('');
-  const [otpCode, setOtpCode] = useState('');
+  const [inviteInput, setInviteInput] = useState('');
   const [step, setStep] = useState(1);
   const [guestGuestsList, setGuestGuestsList] = useState([]);
   const [isGuestModalOpen, setIsGuestModalOpen] = useState(false);
@@ -65,31 +64,13 @@ export default function HomePage() {
 
   const handleRequestOtp = async (e) => {
     e.preventDefault();
-    const response = await fetch('/api/security/guest', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'request-code', phone: phoneInput })
-    });
+    const match = inviteInput.trim().match(/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    if (!match) { alert('Cole o seu link pessoal do convite ou o código UUID que aparece no final dele.'); return; }
+    const response = await fetch(`/api/security/rsvp/${match[0]}`);
     const result = await response.json();
-    if (!response.ok) { alert(result.error || 'Não foi possível solicitar o código.'); return; }
-    if (result.waUrl) window.open(result.waUrl, '_blank', 'noopener,noreferrer');
-    else alert('Se o telefone estiver vinculado a um convite, você receberá as instruções no WhatsApp.');
-    setStep(2);
-  };
-
-  const handleVerifyOtp = async (e) => {
-    e.preventDefault();
-    const response = await fetch('/api/security/guest', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'verify-code', code: otpCode })
-    });
-    const result = await response.json();
-    if (!response.ok) { alert(result.error || 'Código incorreto ou expirado.'); return; }
-    const listResponse = await fetch('/api/security/guest');
-    const list = await listResponse.json();
-    if (!listResponse.ok) { alert(list.error || 'Não foi possível carregar os convites.'); return; }
-    setGuestGuestsList(list.data || []);
+    if (!response.ok) { alert(result.error || 'Convite não encontrado.'); return; }
+    setGuestGuestsList(result.members || [result.guest]);
     setStep(3);
-    setOtpCode('');
   };
 
   return (
@@ -121,7 +102,7 @@ export default function HomePage() {
 
           <div className="pt-2 font-sans">
             <button
-              onClick={() => { setIsGuestModalOpen(true); setStep(1); setPhoneInput(''); setOtpCode(''); }}
+              onClick={() => { setIsGuestModalOpen(true); setStep(1); setInviteInput(''); }}
               className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold p-5 rounded-2xl shadow-md transition-all flex items-center justify-between group border border-emerald-600"
             >
               <div className="flex items-center gap-4">
@@ -254,17 +235,9 @@ export default function HomePage() {
 
             {step === 1 && (
               <form onSubmit={handleRequestOtp} className="space-y-4">
-                <p className="text-xs text-slate-600">Insira o seu número de telemóvel para verificar o convite e receber um código de acesso pelo WhatsApp:</p>
-                <input type="tel" placeholder="Ex: 86999999999" value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} className="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
-                <button type="submit" className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-3 rounded-xl text-sm shadow-sm">Verificar E Enviar Código</button>
-              </form>
-            )}
-
-            {step === 2 && (
-              <form onSubmit={handleVerifyOtp} className="space-y-4">
-                <p className="text-xs text-slate-600">Insira o código que foi aberto no WhatsApp. Ele expira em 10 minutos.</p>
-                <input type="text" placeholder="1234" value={otpCode} onChange={(e) => setOtpCode(e.target.value)} className="w-full border border-slate-200 rounded-xl p-3 text-center text-lg font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
-                <button type="submit" className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-2.5 rounded-xl text-sm shadow-sm">Confirmar Código</button>
+                <p className="text-xs text-slate-600">Insira o seu número de telemóvel para verificar o convite e receber o código automático no WhatsApp:</p>
+                <input type="text" placeholder="Cole aqui o link do seu convite" value={inviteInput} onChange={(e) => setInviteInput(e.target.value)} className="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+                <button type="submit" className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-3 rounded-xl text-sm shadow-sm">Abrir Convite</button>
               </form>
             )}
 
