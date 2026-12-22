@@ -162,9 +162,18 @@ export async function POST(request) {
         return NextResponse.json({ data });
       }
       case 'gate.checkin': {
-        const { error } = await supabase.from('guests').update({ checked_in: true }).eq('id', body.id);
+        const { data: guest, error: lookupError } = await supabase.from('guests')
+          .select('id,confirmed,attendance_status,checked_in').eq('id', body.id).maybeSingle();
+        if (lookupError) throw lookupError;
+        if (!guest) return fail('Convidado não encontrado.', 404);
+        if (!(guest.attendance_status === 'confirmado' || (guest.confirmed && !guest.attendance_status))) {
+          return NextResponse.json({ result: 'not-confirmed' });
+        }
+        if (guest.checked_in) return NextResponse.json({ result: 'already-used' });
+        const { data, error } = await supabase.from('guests').update({ checked_in: true })
+          .eq('id', body.id).eq('checked_in', false).select('id').maybeSingle();
         if (error) throw error;
-        return NextResponse.json({ ok: true });
+        return NextResponse.json({ result: data ? 'admitted' : 'already-used' });
       }
       default:
         return fail('Ação não suportada.', 404);
