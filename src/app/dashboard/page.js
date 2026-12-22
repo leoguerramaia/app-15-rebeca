@@ -18,6 +18,7 @@ export default function Dashboard() {
   // Modals de Relatório (Excel & Pré-visualização para Impressão)
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isInviteMapOpen, setIsInviteMapOpen] = useState(false);
+  const [selectedInviteMapStatus, setSelectedInviteMapStatus] = useState(null);
   const [printPreviewData, setPrintPreviewData] = useState(null);
   const [printPreviewTitle, setPrintPreviewTitle] = useState('');
 
@@ -643,31 +644,89 @@ export default function Dashboard() {
               </header>
               <div className="max-h-[calc(92vh-88px)] space-y-6 overflow-y-auto p-5 sm:p-7">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {Object.entries(inviteMapStyles).map(([status, config]) => (
-                    <div key={status} className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3">
-                      <span className={`h-4 w-4 shrink-0 rounded ${config.color}`} aria-hidden="true" />
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold leading-tight text-slate-700">{config.label}</div>
-                        <div className="mt-1 text-lg font-bold leading-none text-slate-900">{inviteMapCounts[status]}</div>
-                      </div>
-                    </div>
-                  ))}
+                  {Object.entries(inviteMapStyles).map(([status, config]) => {
+                    const isSelected = selectedInviteMapStatus === status;
+                    return (
+                      <button
+                        key={status}
+                        type="button"
+                        onClick={() => setSelectedInviteMapStatus(isSelected ? null : status)}
+                        aria-pressed={isSelected}
+                        className={`flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-left transition focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${isSelected ? 'border-blue-700 bg-blue-50 shadow-md ring-1 ring-blue-700' : 'border-slate-200 bg-white hover:border-slate-400 hover:shadow-sm'}`}
+                      >
+                        <span className={`h-4 w-4 shrink-0 rounded ${config.color}`} aria-hidden="true" />
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold leading-tight text-slate-700">{config.label}</span>
+                          <span className="mt-1 block text-lg font-bold leading-none text-slate-900">{inviteMapCounts[status]}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
-                  <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-600">Convidados</div>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-600">Mapa De Convidados</div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedInviteMapStatus('confirmado')}
+                      aria-pressed={selectedInviteMapStatus === 'confirmado'}
+                      className={`rounded-full px-3 py-2 text-xs font-bold transition focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 ${selectedInviteMapStatus === 'confirmado' ? 'bg-emerald-700 text-white' : 'bg-white text-emerald-800 ring-1 ring-emerald-300 hover:bg-emerald-50'}`}
+                    >
+                      Ver Confirmados Em Lista ({inviteMapCounts.confirmado})
+                    </button>
+                  </div>
                   {inviteMapItems.length === 0 ? (
                     <p className="py-8 text-center text-sm text-slate-500">Nenhum convidado cadastrado.</p>
                   ) : (
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(34px,1fr))] gap-2 sm:grid-cols-[repeat(auto-fill,minmax(40px,1fr))] sm:gap-2.5">
-                      {inviteMapItems.map(({ guest, mapStatus }) => {
-                        const config = inviteMapStyles[mapStatus];
-                        return (
-                          <span key={guest.id} className={`aspect-square rounded-lg border border-white shadow-sm ${config.color}`} title={`${guest.name} — ${config.label}`} aria-label={`${guest.name}: ${config.label}`} />
-                        );
-                      })}
-                    </div>
+                    <>
+                      <p className="mb-3 text-xs text-slate-500">Toque em um quadrado para ver quem está nessa situação.</p>
+                      <div className="grid grid-cols-[repeat(auto-fill,minmax(34px,1fr))] gap-2 sm:grid-cols-[repeat(auto-fill,minmax(40px,1fr))] sm:gap-2.5">
+                        {inviteMapItems.map(({ guest, mapStatus }) => {
+                          const config = inviteMapStyles[mapStatus];
+                          const isSelected = selectedInviteMapStatus === mapStatus;
+                          return (
+                            <button
+                              key={guest.id}
+                              type="button"
+                              onClick={() => setSelectedInviteMapStatus(isSelected ? null : mapStatus)}
+                              className={`aspect-square rounded-lg border border-white shadow-sm transition hover:scale-105 hover:ring-2 hover:ring-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 ${config.color} ${isSelected ? 'ring-2 ring-slate-900 ring-offset-2' : ''}`}
+                              title={`${guest.name} — ${config.label}`}
+                              aria-label={`${guest.name}: ${config.label}. Mostrar convidados com esse status.`}
+                            />
+                          );
+                        })}
+                      </div>
+                    </>
                   )}
                 </div>
+                {selectedInviteMapStatus && (
+                  <section aria-live="polite" className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">{inviteMapStyles[selectedInviteMapStatus].label}</h3>
+                        <p className="text-xs text-slate-500">{inviteMapCounts[selectedInviteMapStatus]} {inviteMapCounts[selectedInviteMapStatus] === 1 ? 'convidado' : 'convidados'}</p>
+                      </div>
+                      <button type="button" onClick={() => setSelectedInviteMapStatus(null)} className="rounded-full px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                        Limpar Seleção
+                      </button>
+                    </div>
+                    {inviteMapItems.filter(item => item.mapStatus === selectedInviteMapStatus).length === 0 ? (
+                      <p className="px-4 py-8 text-center text-sm text-slate-500">Nenhum convidado nesta situação.</p>
+                    ) : (
+                      <ul className="grid max-h-64 gap-2 overflow-y-auto p-3 sm:grid-cols-2">
+                        {inviteMapItems.filter(item => item.mapStatus === selectedInviteMapStatus).map(({ guest }) => (
+                          <li key={guest.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                            <span className={`h-3 w-3 shrink-0 rounded ${inviteMapStyles[selectedInviteMapStatus].color}`} aria-hidden="true" />
+                            <span className="min-w-0">
+                              <span className="block truncate text-sm font-semibold text-slate-800">{guest.name}</span>
+                              {guest.family_group && <span className="block truncate text-xs text-slate-500">{guest.family_group}</span>}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                )}
               </div>
             </section>
           </div>
