@@ -8,6 +8,13 @@ function jsonError(message, status = 400) {
   return NextResponse.json({ error: message }, { status });
 }
 
+export async function GET(request) {
+  const { getAdminSession } = await import('@/lib/server-security');
+  const user = await getAdminSession(request, ['admin', 'portaria']);
+  if (!user) return NextResponse.json({ error: 'Sessão inválida.' }, { status: 401 });
+  return NextResponse.json({ user });
+}
+
 export async function POST(request) {
   const origin = request.headers.get('origin');
   if (origin && origin !== new URL(request.url).origin) return jsonError('Origem inválida.', 403);
