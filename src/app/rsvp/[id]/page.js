@@ -169,7 +169,8 @@ function RsvpContent() {
     } else alert('Erro ao registar resposta. Tente novamente.');
   };
 
-  return (
+  if (loading) {
+    return (
       <div className="min-h-screen bg-gradient-to-br from-[#F4EFE6] via-[#F4EFE6] to-emerald-50 flex items-center justify-center p-3 sm:p-6">
         <div className="text-center space-y-3">
           <div className="w-8 h-8 border-4 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
