@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
 
 export default function ConvitePage() {
   const [confirmationLink, setConfirmationLink] = useState('');
@@ -36,13 +35,11 @@ export default function ConvitePage() {
       const invitedGuestId = params.get('id');
       if (!invitedGuestId) return;
 
-      const { data: invitedGuest, error } = await supabase
-        .from('guests')
-        .select('id, name')
-        .eq('id', invitedGuestId)
-        .maybeSingle();
+      const response = await fetch(`/api/security/rsvp/${encodeURIComponent(invitedGuestId)}`);
+      const result = response.ok ? await response.json() : null;
+      const invitedGuest = result?.guest;
 
-      if (isActive && !error && invitedGuest) {
+      if (isActive && invitedGuest) {
         const slug = invitedGuest.name.toLowerCase()
           .normalize('NFD')
           .replace(/[\\u0300-\\u036f]/g, '')
