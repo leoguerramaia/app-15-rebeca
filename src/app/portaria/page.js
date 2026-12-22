@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import { CheckCircle2, AlertTriangle, XCircle, ShieldCheck, Flower2, RotateCcw, LogOut } from 'lucide-react';
 
@@ -21,7 +20,9 @@ export default function PortariaPage() {
       router.push('/');
       return;
     }
-    const parsed = JSON.parse(session);
+    const cachedUser = JSON.parse(session);
+    const parsed = { id: cachedUser.id, name: cachedUser.name, username: cachedUser.username, role: cachedUser.role };
+    localStorage.setItem('currentUser', JSON.stringify(parsed));
     if (parsed.role !== 'portaria' && parsed.role !== 'admin') {
       router.push('/');
       return;
@@ -44,7 +45,8 @@ export default function PortariaPage() {
     };
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await fetch('/api/security/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) });
     localStorage.removeItem('currentUser');
     router.push('/');
   };
@@ -56,42 +58,47 @@ export default function PortariaPage() {
 
   const onScanError = () => {};
 
+  const adminRequest = async (action, payload = {}) => {
+    const response = await fetch('/api/security/admin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...payload })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Operação não concluída.');
+    return result;
+  };
+
   const validateQrCode = async (qrData) => {
     setLoading(true);
     setStatusMessage({ type: '', text: '' });
     setGuestInfo(null);
 
     try {
-      const { data, error } = await supabase
-        .from('guests')
-        .select('*')
-        .eq('qr_code', qrData)
-        .maybeSingle();
-
-      if (error || !data) {
+      const lookup = await adminRequest('gate.lookup', { qr: qrData });
+      const data = lookup.data;
+      if (!data) {
         setStatusMessage({ type: 'error', text: 'QR Code inválido ou convidado não encontrado!' });
-        setLoading(false);
         return;
       }
 
       setGuestInfo(data);
       const isConfirmed = data.attendance_status === 'confirmado' || (data.confirmed && !data.attendance_status);
-      
       if (!isConfirmed) {
         setStatusMessage({ type: 'warning', text: `Atenção: O convite de ${data.name} consta como PENDENTE ou RECUSADO!` });
-        setLoading(false);
         return;
       }
-
       if (data.checked_in) {
-        setStatusMessage({ type: 'warning', text: `⚠️ ALERTA: Este QR Code já foi UTILIZADO anteriormente!` });
-        setLoading(false);
+        setStatusMessage({ type: 'warning', text: 'Este QR Code já foi utilizado anteriormente.' });
         return;
       }
 
-      const { error: updateError } = await supabase.from('guests').update({ checked_in: true }).eq('id', data.id);
-      if (!updateError) {
-        setStatusMessage({ type: 'success', text: `✅ ENTRADA AUTORIZADA: Seja bem-vindo(a), ${data.name}!` });
+      const checkin = await adminRequest('gate.checkin', { id: data.id });
+      if (checkin.result === 'already-used') {
+        setStatusMessage({ type: 'warning', text: 'Este QR Code acabou de ser utilizado.' });
+      } else if (checkin.result === 'not-confirmed') {
+        setStatusMessage({ type: 'warning', text: 'O convite ainda não foi confirmado.' });
+      } else {
+        setStatusMessage({ type: 'success', text: `Entrada autorizada: Seja bem-vindo(a), ${data.name}!` });
       }
     } catch (err) {
       setStatusMessage({ type: 'error', text: 'Erro interno ao validar o QR Code.' });

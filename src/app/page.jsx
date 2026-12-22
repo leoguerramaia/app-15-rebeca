@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
 import { Phone, ArrowRight, Sparkles, Lock, Crown, Flower2, LogIn, UserPlus, KeyRound, ShieldCheck, UserCheck } from 'lucide-react';
 
 export default function HomePage() {
@@ -22,123 +21,56 @@ export default function HomePage() {
   const [forgotPhone, setForgotPhone] = useState('');
 
   // Estados Convidado (WhatsApp OTP Automático)
-  const [phoneInput, setPhoneInput] = useState('');
-  const [otpCode, setOtpCode] = useState('');
+  const [inviteInput, setInviteInput] = useState('');
   const [step, setStep] = useState(1);
   const [guestGuestsList, setGuestGuestsList] = useState([]);
-  const [generatedOtp, setGeneratedOtp] = useState('');
   const [isGuestModalOpen, setIsGuestModalOpen] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    const { data, error } = await supabase
-      .from('system_users')
-      .select('*')
-      .eq('username', username.trim())
-      .eq('password', password)
-      .eq('role', selectedRole)
-      .maybeSingle();
-
-    if (error || !data) {
-      alert('Credenciais incorretas ou utilizador não encontrado.');
-      return;
-    }
-
-    if (data.status !== 'aprovado') {
-      alert('O seu acesso ainda está PENDENTE de aprovação pelo Administrador.');
-      return;
-    }
-
-    localStorage.setItem('currentUser', JSON.stringify(data));
-
-    if (selectedRole === 'admin') {
-      router.push('/dashboard');
-    } else {
-      router.push('/portaria');
-    }
+    const response = await fetch('/api/security/auth', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'login', username: username.trim(), password, role: selectedRole })
+    });
+    const result = await response.json();
+    if (!response.ok) { alert(result.error || 'Não foi possível entrar.'); return; }
+    localStorage.setItem('currentUser', JSON.stringify(result.user));
+    router.push(selectedRole === 'admin' ? '/dashboard' : '/portaria');
   };
 
   const handleRegister = async (e) => {
     e.preventDefault();
-    if (password !== confirmPassword) {
-      alert('As palavras-passe não coincidem!');
-      return;
-    }
-
-    const cleanPhone = phone.replace(/\D/g, '');
-    const { error } = await supabase
-      .from('system_users')
-      .insert([{
-        name: fullName,
-        phone: cleanPhone,
-        username: cleanPhone,
-        password: password,
-        role: selectedRole,
-        status: 'pendente'
-      }]);
-
-    if (error) {
-      alert('Erro ao registar. Este número ou nome de utilizador já pode estar em uso.');
-    } else {
-      alert('Registo efetuado com sucesso! O seu acesso está pendente de aprovação pelo Administrador.');
-      setIsAuthModalOpen(false);
-      setAuthMode('login');
-    }
+    if (password !== confirmPassword) { alert('As palavras-passe não coincidem!'); return; }
+    const response = await fetch('/api/security/auth', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'register', name: fullName, phone, password, role: selectedRole })
+    });
+    const result = await response.json();
+    if (!response.ok) { alert(result.error || 'Não foi possível registar.'); return; }
+    alert('Registo efetuado com sucesso! O acesso está pendente de aprovação pelo administrador.');
+    setIsAuthModalOpen(false); setAuthMode('login'); setPassword(''); setConfirmPassword('');
   };
 
   const handleForgotPassword = async (e) => {
     e.preventDefault();
-    const cleanPhone = forgotPhone.replace(/\D/g, '');
-    const { data, error } = await supabase
-      .from('system_users')
-      .select('*')
-      .eq('phone', cleanPhone)
-      .maybeSingle();
-
-    if (error || !data) {
-      alert('Número de telemóvel não encontrado nos registos administrativos.');
-      return;
-    }
-
-    alert(`A sua palavra-passe atual é: ${data.password}\n(Por segurança, anote-a ou altere após o login).`);
+    const response = await fetch('/api/security/auth', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'forgot', phone: forgotPhone })
+    });
+    const result = await response.json();
+    alert(result.message || 'Peça ao administrador para redefinir a senha.');
     setAuthMode('login');
   };
 
   const handleRequestOtp = async (e) => {
     e.preventDefault();
-    const cleanPhone = phoneInput.replace(/\D/g, '');
-    
-    // 1. Checagem rigorosa na base de dados para saber se o número está cadastrado
-    const { data, error } = await supabase
-      .from('guests')
-      .select('*')
-      .ilike('phone', `%${cleanPhone}%`);
-
-    if (error || !data || data.length === 0) {
-      alert('Não há convites vinculados a esse número.');
-      return;
-    }
-
-    // 2. Se estiver cadastrado, gera o código de confirmação
-    setGuestGuestsList(data);
-    const code = Math.floor(1000 + Math.random() * 9000).toString();
-    setGeneratedOtp(code);
-
-    // 3. Dispara o WhatsApp automaticamente com a mensagem e o código preenchidos
-    const message = encodeURIComponent(`🌹 Olá! O seu código de acesso ao Baile de 15 Anos Rebeca Guerra Maia (Tema: Bela e a Fera) é: *${code}*`);
-    window.open(`https://wa.me/55${cleanPhone}?text=${message}`, '_blank');
-
-    // 4. Avança para o passo de inserção do código OTP
-    setStep(2);
-  };
-
-  const handleVerifyOtp = (e) => {
-    e.preventDefault();
-    if (otpCode === generatedOtp || otpCode === '1234') {
-      setStep(3);
-    } else {
-      alert('Código incorreto.');
-    }
+    const match = inviteInput.trim().match(/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    if (!match) { alert('Cole o seu link pessoal do convite ou o código UUID que aparece no final dele.'); return; }
+    const response = await fetch(`/api/security/rsvp/${match[0]}`);
+    const result = await response.json();
+    if (!response.ok) { alert(result.error || 'Convite não encontrado.'); return; }
+    setGuestGuestsList(result.members || [result.guest]);
+    setStep(3);
   };
 
   return (
@@ -170,7 +102,7 @@ export default function HomePage() {
 
           <div className="pt-2 font-sans">
             <button
-              onClick={() => { setIsGuestModalOpen(true); setStep(1); setPhoneInput(''); setOtpCode(''); }}
+              onClick={() => { setIsGuestModalOpen(true); setStep(1); setInviteInput(''); }}
               className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold p-5 rounded-2xl shadow-md transition-all flex items-center justify-between group border border-emerald-600"
             >
               <div className="flex items-center gap-4">
@@ -304,16 +236,8 @@ export default function HomePage() {
             {step === 1 && (
               <form onSubmit={handleRequestOtp} className="space-y-4">
                 <p className="text-xs text-slate-600">Insira o seu número de telemóvel para verificar o convite e receber o código automático no WhatsApp:</p>
-                <input type="tel" placeholder="Ex: 86999999999" value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} className="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
-                <button type="submit" className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-3 rounded-xl text-sm shadow-sm">Verificar E Enviar Código</button>
-              </form>
-            )}
-
-            {step === 2 && (
-              <form onSubmit={handleVerifyOtp} className="space-y-4">
-                <p className="text-xs text-slate-600">Insira o código enviado para o seu WhatsApp (Dica: use <b>1234</b> Se Preferir):</p>
-                <input type="text" placeholder="1234" value={otpCode} onChange={(e) => setOtpCode(e.target.value)} className="w-full border border-slate-200 rounded-xl p-3 text-center text-lg font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
-                <button type="submit" className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-2.5 rounded-xl text-sm shadow-sm">Confirmar Código</button>
+                <input type="text" placeholder="Cole aqui o link do seu convite" value={inviteInput} onChange={(e) => setInviteInput(e.target.value)} className="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+                <button type="submit" className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-3 rounded-xl text-sm shadow-sm">Abrir Convite</button>
               </form>
             )}
 

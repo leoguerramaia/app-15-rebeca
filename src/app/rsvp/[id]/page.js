@@ -3,7 +3,6 @@
 import { useEffect, useState, Suspense, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useParams } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
 import { CheckCircle2, XCircle, Calendar, MapPin, Flower2, Sparkles } from 'lucide-react';
 
 function RsvpContent() {
@@ -26,58 +25,16 @@ function RsvpContent() {
 
   const fetchGuestDetails = async () => {
     try {
-      // Extrai o ID do final do slug (último segmento após o último hífen)
-      const parts = slugParam.split('-');
-      const rawId = parts[parts.length - 1];
-
-      console.log("Slug recebido:", slugParam, "| ID extraído:", rawId);
-
-      // 1. Tenta buscar diretamente pelo ID extraído (compatível com UUID ou string)
-      let { data, error } = await supabase
-        .from('guests')
-        .select('*')
-        .eq('id', rawId)
-        .maybeSingle();
-
-      // 2. Se falhar ou não encontrar e o ID for numérico, tenta como inteiro
-      if ((error || !data) && !isNaN(rawId)) {
-        const numericId = parseInt(rawId, 10);
-        const resNumeric = await supabase
-          .from('guests')
-          .select('*')
-          .eq('id', numericId)
-          .maybeSingle();
-        data = resNumeric.data;
-        error = resNumeric.error;
-      }
-
-      // 3. Fallback de segurança: se ainda não encontrou, tenta buscar por correspondência parcial no ID ou nome
-      if (!data) {
-        const { data: allGuests } = await supabase.from('guests').select('*');
-        if (allGuests) {
-          const found = allGuests.find(g => String(g.id) === String(rawId) || slugParam.includes(g.id));
-          if (found) data = found;
-        }
-      }
-
-      if (!data) {
-        console.error('Convidado não encontrado para o ID:', rawId);
-      } else {
-        setGuest(data);
-        if (data.family_group) {
-          const { data: members, error: familyError } = await supabase
-            .from('guests')
-            .select('*')
-            .eq('family_group', data.family_group)
-            .order('created_at', { ascending: true });
-          setFamilyGuests(!familyError && members?.length ? members : [data]);
-        }
-        if (data.attendance_status && data.attendance_status !== 'pendente') {
-          setResponded(true);
-        }
-      }
-    } catch (err) {
-      console.error('Erro crítico ao buscar convidado:', err);
+      const match = String(slugParam).match(/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+      if (!match) return;
+      const response = await fetch(`/api/security/rsvp/${match[0]}`);
+      const result = await response.json();
+      if (!response.ok || !result.guest) return;
+      setGuest(result.guest);
+      setFamilyGuests(result.members?.length ? result.members : [result.guest]);
+      setResponded(result.guest.attendance_status !== 'pendente');
+    } catch (error) {
+      console.error('Erro ao buscar convite:', error);
     } finally {
       setLoading(false);
     }
@@ -186,58 +143,30 @@ function RsvpContent() {
 
   const handleFamilyResponse = async (member, status) => {
     setUpdatingGuestId(member.id);
-    const { error } = await supabase
-      .from('guests')
-      .update({
-        attendance_status: status,
-        confirmed: status === 'confirmado'
-      })
-      .eq('id', member.id);
-
-    if (!error) {
+    const response = await fetch(`/api/security/rsvp/${member.id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status })
+    });
+    if (response.ok) {
       const updatedMember = { ...member, attendance_status: status, confirmed: status === 'confirmado' };
       setFamilyGuests(current => current.map(item => item.id === member.id ? updatedMember : item));
       if (guest.id === member.id) setGuest(updatedMember);
-    } else {
-      alert('Não Foi Possível Salvar A Resposta. Tente Novamente.');
-    }
+    } else alert('Não Foi Possível Salvar A Resposta. Tente Novamente.');
     setUpdatingGuestId(null);
   };
 
   const handleFamilyReset = async (member) => {
-    setUpdatingGuestId(member.id);
-    const { error } = await supabase
-      .from('guests')
-      .update({ attendance_status: 'pendente', confirmed: false })
-      .eq('id', member.id);
-
-    if (!error) {
-      const updatedMember = { ...member, attendance_status: 'pendente', confirmed: false };
-      setFamilyGuests(current => current.map(item => item.id === member.id ? updatedMember : item));
-      if (guest.id === member.id) setGuest(updatedMember);
-    } else {
-      alert('Não Foi Possível Reabrir A Confirmação. Tente Novamente.');
-    }
-    setUpdatingGuestId(null);
+    await handleFamilyResponse(member, 'pendente');
   };
 
   const handleResponse = async (status) => {
     if (!guest) return;
-
-    const { error } = await supabase
-      .from('guests')
-      .update({ 
-        attendance_status: status,
-        confirmed: status === 'confirmado' 
-      })
-      .eq('id', guest.id);
-
-    if (!error) {
+    const response = await fetch(`/api/security/rsvp/${guest.id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status })
+    });
+    if (response.ok) {
       setGuest({ ...guest, attendance_status: status, confirmed: status === 'confirmado' });
-      setResponded(true);
-    } else {
-      alert('Erro ao registar resposta. Tente novamente.');
-    }
+      setResponded(status !== 'pendente');
+    } else alert('Erro ao registar resposta. Tente novamente.');
   };
 
   if (loading) {

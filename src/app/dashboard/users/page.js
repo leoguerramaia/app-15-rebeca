@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
 import { Users, CheckCircle, Trash2, Edit3, Key, ArrowLeft, Shield } from 'lucide-react';
 
 export default function UsersManagementPage() {
@@ -22,7 +21,9 @@ export default function UsersManagementPage() {
       router.push('/');
       return;
     }
-    const parsed = JSON.parse(session);
+    const cachedUser = JSON.parse(session);
+    const parsed = { id: cachedUser.id, name: cachedUser.name, username: cachedUser.username, role: cachedUser.role };
+    localStorage.setItem('currentUser', JSON.stringify(parsed));
     setCurrentUser(parsed);
     if (parsed.role !== 'admin') {
       router.push('/');
@@ -32,39 +33,36 @@ export default function UsersManagementPage() {
     fetchUsers();
   }, []);
 
+  const adminRequest = async (action, payload = {}) => {
+    const response = await fetch('/api/security/admin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...payload })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Operação não concluída.');
+    return result;
+  };
+
+
   const fetchUsers = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('system_users')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (!error) setUsers(data || []);
-    setLoading(false);
+    try { const result = await adminRequest('users.list'); setUsers(result.data || []); }
+    catch (error) { alert(error.message); }
+    finally { setLoading(false); }
   };
 
   const approveUser = async (id, currentStatus) => {
-    const newStatus = currentStatus === 'aprovado' ? 'pendente' : 'aprovado';
-    const { error } = await supabase
-      .from('system_users')
-      .update({ status: newStatus })
-      .eq('id', id);
-
-    if (!error) {
-      setUsers(users.map(u => u.id === id ? { ...u, status: newStatus } : u));
-    } else {
-      alert('Erro ao atualizar status do utilizador.');
-    }
+    const status = currentStatus === 'aprovado' ? 'pendente' : 'aprovado';
+    try {
+      await adminRequest('user.update', { id, status });
+      setUsers(users.map(u => u.id === id ? { ...u, status } : u));
+    } catch (error) { alert(error.message); }
   };
 
   const deleteUser = async (id) => {
     if (!confirm('Tem certeza que deseja excluir este utilizador?')) return;
-    const { error } = await supabase.from('system_users').delete().eq('id', id);
-    if (!error) {
-      setUsers(users.filter(u => u.id !== id));
-    } else {
-      alert('Erro ao excluir utilizador.');
-    }
+    try { await adminRequest('user.delete', { id }); setUsers(users.filter(u => u.id !== id)); }
+    catch (error) { alert(error.message); }
   };
 
   const startEditing = (user) => {
@@ -73,36 +71,25 @@ export default function UsersManagementPage() {
     setEditRole(user.role);
   };
 
+
   const saveEdit = async (e) => {
     e.preventDefault();
     if (!editingUser) return;
-
-    const { error } = await supabase
-      .from('system_users')
-      .update({ name: editName, role: editRole })
-      .eq('id', editingUser.id);
-
-    if (!error) {
+    try {
+      await adminRequest('user.update', { id: editingUser.id, name: editName, role: editRole });
       setUsers(users.map(u => u.id === editingUser.id ? { ...u, name: editName, role: editRole } : u));
       setEditingUser(null);
-    } else {
-      alert('Erro ao atualizar dados.');
-    }
+    } catch (error) { alert(error.message); }
   };
 
-  const sendNewPasswordWhatsApp = (user) => {
-    const newPass = Math.random().toString(36).slice(-6); // Gera senha aleatória de 6 chars
-    const cleanPhone = user.phone.replace(/\D/g, '');
 
-    // Atualiza na base de dados
-    supabase.from('system_users').update({ password: newPass }).eq('id', user.id).then(({ error }) => {
-      if (!error) {
-        const msg = encodeURIComponent(`Olá ${user.name}! A sua nova palavra-passe de acesso ao sistema do Aniversário 15 Anos Rebeca Guerra é: *${newPass}*`);
-        window.open(`https://wa.me/55${cleanPhone}?text=${msg}`, '_blank');
-      } else {
-        alert('Erro ao gerar nova senha.');
-      }
-    });
+  const sendNewPasswordWhatsApp = async (user) => {
+    try {
+      const result = await adminRequest('user.reset-password', { id: user.id });
+      const cleanPhone = String(user.phone || '').replace(/\D/g, '');
+      const msg = encodeURIComponent(`Olá ${user.name}! A senha temporária do sistema foi redefinida. Entre e altere-a após o acesso: *${result.password}*`);
+      window.open(`https://wa.me/55${cleanPhone}?text=${msg}`, '_blank', 'noopener,noreferrer');
+    } catch (error) { alert(error.message); }
   };
 
   return (
