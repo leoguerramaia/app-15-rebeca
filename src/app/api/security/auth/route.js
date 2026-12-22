@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { timingSafeEqual } from 'node:crypto';
 import { getAdminClient, hashPassword, signPayload, verifyPassword } from '@/lib/server-security';
 
 const cookieOptions = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 60 * 60 * 8 };
@@ -33,19 +34,22 @@ export async function POST(request) {
       .eq('username', username).eq('role', role).maybeSingle();
     if (error || !user) return jsonError('Credenciais incorretas ou utilizador não encontrado.', 401);
 
-    const valid = user.password_hash
-      ? verifyPassword(password, user.password_hash)
-      : typeof user.password === 'string' && user.password.length === password.length &&
-        Buffer.from(user.password).equals(Buffer.from(password));
+    const submitted = Buffer.from(password);
+    const stored = Buffer.from(typeof user.password === 'string' ? user.password : '');
+    const legacyValid = stored.length === submitted.length && stored.length > 0 && timingSafeEqual(stored, submitted);
+    const valid = user.password_hash ? verifyPassword(password, user.password_hash) : legacyValid;
     if (!valid) return jsonError('Credenciais incorretas ou utilizador não encontrado.', 401);
     if (user.status !== 'aprovado') return jsonError('O acesso ainda está pendente de aprovação.', 403);
 
-    // Upgrade legacy clear-text credentials on first successful login.
-    if (!user.password_hash) {
-      const passwordHash = hashPassword(password);
+    // Hash every remaining legacy credential on the server; never send or log plaintext passwords.
+    const { data: legacyUsers, error: legacyReadError } = await supabase.from('system_users')
+      .select('id,password,password_hash').not('password', 'is', null);
+    if (legacyReadError) return jsonError('Não foi possível atualizar a proteção das contas.', 500);
+    for (const legacyUser of legacyUsers || []) {
+      const passwordHash = legacyUser.password_hash || hashPassword(String(legacyUser.password || ''));
       const { error: upgradeError } = await supabase.from('system_users')
-        .update({ password_hash: passwordHash, password: null }).eq('id', user.id);
-      if (upgradeError) return jsonError('Não foi possível atualizar a proteção da conta.', 500);
+        .update({ password_hash: passwordHash, password: null }).eq('id', legacyUser.id);
+      if (upgradeError) return jsonError('Não foi possível atualizar a proteção das contas.', 500);
     }
 
     const session = signPayload({ userId: user.id, role: user.role, exp: Date.now() + cookieOptions.maxAge * 1000 });
