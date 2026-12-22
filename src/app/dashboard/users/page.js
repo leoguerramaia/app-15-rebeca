@@ -21,7 +21,9 @@ export default function UsersManagementPage() {
       router.push('/');
       return;
     }
-    const parsed = JSON.parse(session);
+    const cachedUser = JSON.parse(session);
+    const parsed = { id: cachedUser.id, name: cachedUser.name, username: cachedUser.username, role: cachedUser.role };
+    localStorage.setItem('currentUser', JSON.stringify(parsed));
     setCurrentUser(parsed);
     if (parsed.role !== 'admin') {
       router.push('/');
