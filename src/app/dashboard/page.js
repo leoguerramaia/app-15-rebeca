@@ -2,7 +2,6 @@
 
 import { useEffect, useState, Fragment } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
 import { QRCodeSVG } from 'qrcode.react';
 import * as XLSX from 'xlsx';
 import { Trash2, CheckCircle, Clock, Send, Users, User, UserPlus, ChevronDown, ChevronUp, XCircle, Edit3, QrCode, LogOut, Shield, Filter, Printer, Sparkles, Flower2, Check, AlertTriangle, UserCheck, UserX, Award, Bookmark, FileSpreadsheet, Eye, LayoutGrid } from 'lucide-react';
@@ -80,18 +79,21 @@ export default function Dashboard() {
     router.push('/');
   };
 
+  const adminRequest = async (action, payload = {}) => {
+    const response = await fetch('/api/security/admin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...payload })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'A operação não foi concluída.');
+    return result;
+  };
+
   const fetchGuests = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('guests')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (!error) {
-      setGuests(data || []);
-      setExpandedFamilies({});
-    }
-    setLoading(false);
+    try { const result = await adminRequest('guests.list'); setGuests(result.data || []); setExpandedFamilies({}); }
+    catch (error) { alert(error.message); }
+    finally { setLoading(false); }
   };
 
   const handleFamilySizeChange = (e) => {
@@ -121,80 +123,38 @@ export default function Dashboard() {
     setExpandedFamilies(prev => ({ ...prev, [groupKey]: !prev[groupKey] }));
   };
 
+
   const checkPhoneExists = async (phoneNumber, excludeId = null) => {
-    const cleanCurrent = phoneNumber.replace(/\D/g, '');
-    const { data } = await supabase.from('guests').select('id, phone');
-    if (!data) return false;
-    return data.some(g => g.id !== excludeId && g.phone && g.phone.replace(/\D/g, '') === cleanCurrent);
+    const result = await adminRequest('guest.phone-exists', { phone: phoneNumber, excludeId });
+    return result.exists;
   };
+
 
   const addIndividual = async (e) => {
     e.preventDefault();
-    if (await checkPhoneExists(phone)) {
-      alert('Telemóvel já cadastrado!');
-      return;
-    }
-
-    const cleanNameQr = name.trim().replace(/[^a-zA-Z0-9 ]/g, '');
-    const qrCodeData = `EVENTO: Aniversário 15 Anos Rebeca Guerra | CONVIDADO: ${cleanNameQr} | STATUS: Pessoal e Intransferível`; 
-
-    const { data, error } = await supabase
-      .from('guests')
-      .insert([{
-        name,
-        phone,
-        category,
-        family_group: null,
-        attendance_status: 'pendente',
-        confirmed: false,
-        qr_code: qrCodeData,
-        categoria_convite: categoriaConvite,
-        observacao,
-        status_envio: false
-      }])
-      .select();
-
-    if (!error && data) {
-      setGuests([data[0], ...guests]);
+    try {
+      if (await checkPhoneExists(phone)) { alert('Telemóvel já cadastrado!'); return; }
+      const result = await adminRequest('guest.create', { guest: { name, phone, category, categoria_convite: categoriaConvite, observacao } });
+      setGuests([result.data, ...guests]);
       setName(''); setPhone(''); setCategory('adulto'); setCategoriaConvite('REGULARES'); setObservacao('Amiga Rebeca');
-    }
+    } catch (error) { alert(error.message); }
   };
+
 
   const addFamily = async (e) => {
     e.preventDefault();
-    if (await checkPhoneExists(familyPhone)) {
-      alert('Telemóvel já cadastrado!');
-      return;
-    }
-
-    const validMembers = familyMembers.filter(m => m.name.trim() !== '');
-    if (validMembers.length === 0) {
-      alert('Informe A Quantidade E O Nome De Pelo Menos Um Membro.');
-      return;
-    }
-
-    const groupIdentifier = `Família ${familyName.trim()}`;
-    const rowsToInsert = validMembers.map(m => ({
-      name: m.name,
-      phone: familyPhone,
-      category: m.category,
-      family_group: groupIdentifier,
-      attendance_status: 'pendente',
-      confirmed: false,
-      categoria_convite: familyCategoriaConvite,
-      observacao: familyObservacao,
-      status_envio: false,
-      qr_code: `EVENTO: Aniversário 15 Anos Rebeca Guerra | CONVIDADO: ${m.name.trim()} (${groupIdentifier}) | STATUS: Pessoal e Intransferível`
-    }));
-
-    const { data, error } = await supabase.from('guests').insert(rowsToInsert).select();
-    if (!error && data) {
-      setGuests([...data, ...guests]);
-      setFamilyName(''); setFamilyPhone(''); setFamilySizeInput(''); setFamilyMembers([]); setFamilyCategoriaConvite('REGULARES'); setFamilyObservacao('Amiga Rebeca');
-    } else {
-      console.error('Erro ao cadastrar família:', error);
-      alert('Não Foi Possível Cadastrar A Família. Tente Novamente.');
-    }
+    try {
+      if (await checkPhoneExists(familyPhone)) { alert('Telemóvel já cadastrado!'); return; }
+      const validMembers = familyMembers.filter(member => member.name.trim());
+      if (!validMembers.length) { alert('Informe o nome de pelo menos um membro.'); return; }
+      const result = await adminRequest('family.create', {
+        name: familyName, phone: familyPhone, members: validMembers,
+        categoriaConvite: familyCategoriaConvite, observacao: familyObservacao
+      });
+      setGuests([...(result.data || []), ...guests]);
+      setFamilyName(''); setFamilyPhone(''); setFamilySizeInput(''); setFamilyMembers([]);
+      setFamilyCategoriaConvite('REGULARES'); setFamilyObservacao('Amiga Rebeca');
+    } catch (error) { alert(error.message); }
   };
 
   const startEditing = (guest) => {
@@ -206,29 +166,17 @@ export default function Dashboard() {
     setEditObservacao(guest.observacao || 'Amiga Rebeca');
   };
 
+
   const saveEdit = async (e) => {
     e.preventDefault();
     if (!editingGuest) return;
-
-    const cleanNameQr = editName.trim().replace(/[^a-zA-Z0-9 ]/g, '');
-    const updatedQr = `EVENTO: Aniversário 15 Anos Rebeca Guerra | CONVIDADO: ${cleanNameQr} | STATUS: Pessoal e Intransferível`;
-
-    const { error } = await supabase
-      .from('guests')
-      .update({
-        name: editName,
-        phone: editPhone,
-        category: editCategory,
-        categoria_convite: editCategoriaConvite,
-        observacao: editObservacao,
-        qr_code: updatedQr
-      })
-      .eq('id', editingGuest.id);
-
-    if (!error) {
-      setGuests(guests.map(g => g.id === editingGuest.id ? { ...g, name: editName, phone: editPhone, category: editCategory, categoria_convite: editCategoriaConvite, observacao: editObservacao, qr_code: updatedQr } : g));
-      setEditingGuest(null);
-    }
+    try {
+      await adminRequest('guest.update', { id: editingGuest.id, changes: {
+        name: editName, phone: editPhone, category: editCategory,
+        categoria_convite: editCategoriaConvite, observacao: editObservacao
+      }});
+      await fetchGuests(); setEditingGuest(null);
+    } catch (error) { alert(error.message); }
   };
 
   const startEditingFamilyGroup = (groupKey, members) => {
@@ -239,34 +187,22 @@ export default function Dashboard() {
     setEditFamilyGroupObs(members[0]?.observacao || 'Amiga Rebeca');
   };
 
+
   const saveFamilyGroupEdit = async (e) => {
     e.preventDefault();
     if (!editingFamilyGroup) return;
-
-    const oldGroupName = `Família ${editingFamilyGroup}`;
-    const newGroupName = `Família ${editFamilyGroupName.trim()}`;
-
-    const { error } = await supabase
-      .from('guests')
-      .update({
-        family_group: newGroupName,
-        phone: editFamilyGroupPhone,
-        categoria_convite: editFamilyGroupCategoria,
-        observacao: editFamilyGroupObs
-      })
-      .eq('family_group', oldGroupName);
-
-    if (!error) {
-      fetchGuests();
-      setEditingFamilyGroup(null);
-    } else {
-      alert('Erro ao atualizar dados da família.');
-    }
+    try {
+      await adminRequest('family.update', {
+        oldName: editingFamilyGroup, newName: editFamilyGroupName,
+        phone: editFamilyGroupPhone, categoriaConvite: editFamilyGroupCategoria, observacao: editFamilyGroupObs
+      });
+      await fetchGuests(); setEditingFamilyGroup(null);
+    } catch (error) { alert(error.message); }
   };
 
   const deleteGuest = async (id) => {
-    const { error } = await supabase.from('guests').delete().eq('id', id);
-    if (!error) setGuests(guests.filter(g => g.id !== id));
+    try { await adminRequest('guest.delete', { id }); setGuests(guests.filter(g => g.id !== id)); }
+    catch (error) { alert(error.message); }
   };
 
   const startAddingFamilyMember = (groupKey, members) => {
@@ -282,56 +218,17 @@ export default function Dashboard() {
     setExpandedFamilies(prev => ({ ...prev, [groupKey]: true }));
   };
 
+
   const addFamilyMember = async (e) => {
     e.preventDefault();
     if (!addingFamilyMember) return;
-
-    const memberName = newFamilyMemberName.trim();
-    if (!memberName) return;
-
-    if (addingFamilyMember.memberCount >= 15) {
-      alert('Este grupo já atingiu o limite de 15 membros.');
-      return;
-    }
-
-    const familyGroup = `Família ${addingFamilyMember.groupKey}`;
-    const duplicatedName = guests.some(guest =>
-      guest.family_group === familyGroup &&
-      guest.name.trim().toLocaleLowerCase() === memberName.toLocaleLowerCase()
-    );
-    if (duplicatedName) {
-      alert('Já existe um membro com esse nome neste grupo familiar.');
-      return;
-    }
-
-    const cleanName = memberName.replace(/[^a-zA-Z0-9 ]/g, '');
-    const { data, error } = await supabase
-      .from('guests')
-      .insert([{
-        name: memberName,
-        phone: addingFamilyMember.phone,
-        category: newFamilyMemberCategory,
-        family_group: familyGroup,
-        attendance_status: 'pendente',
-        confirmed: false,
-        categoria_convite: addingFamilyMember.categoriaConvite,
-        observacao: addingFamilyMember.observacao,
-        status_envio: false,
-        qr_code: `EVENTO: Aniversário 15 Anos Rebeca Guerra | CONVIDADO: ${cleanName} (${familyGroup}) | STATUS: Pessoal e Intransferível`
-      }])
-      .select()
-      .single();
-
-    if (error || !data) {
-      console.error('Erro ao adicionar membro à família:', error);
-      alert('Não foi possível adicionar o membro. Tente novamente.');
-      return;
-    }
-
-    setGuests(current => [data, ...current]);
-    setAddingFamilyMember(null);
-    setNewFamilyMemberName('');
-    setNewFamilyMemberCategory('adulto');
+    try {
+      const result = await adminRequest('family.add-member', {
+        group: addingFamilyMember.groupKey, name: newFamilyMemberName, category: newFamilyMemberCategory
+      });
+      setGuests(current => [result.data, ...current]);
+      setAddingFamilyMember(null); setNewFamilyMemberName(''); setNewFamilyMemberCategory('adulto');
+    } catch (error) { alert(error.message); }
   };
 
   const deleteFamilyMember = async (id, memberName) => {
@@ -339,10 +236,13 @@ export default function Dashboard() {
     await deleteGuest(id);
   };
 
+
   const deleteFamilyGroup = async (groupKey) => {
     if (!confirm('Remover família inteira?')) return;
-    const { error } = await supabase.from('guests').delete().eq('family_group', `Família ${groupKey}`);
-    if (!error) setGuests(guests.filter(g => !g.family_group || !g.family_group.includes(groupKey)));
+    try {
+      await adminRequest('family.delete', { group: groupKey });
+      setGuests(guests.filter(g => !g.family_group || !g.family_group.includes(groupKey)));
+    } catch (error) { alert(error.message); }
   };
 
   const sendWhatsApp = async (guest, familyMembersList = null, isQrCode = false) => {
@@ -363,14 +263,11 @@ export default function Dashboard() {
       message = encodeURIComponent(`*Convite: 15 Anos Da Rebeca*\n\nOlá, ${guest.name}! Será uma alegria comemorar os 15 anos da Rebeca com você.\n\nAssista ao vídeo-convite e confirme sua presença ao final:\n${videoLink}\n\nEsperamos você!`);
     }
 
-    if (familyMembersList && familyMembersList.length > 1) {
-      const ids = familyMembersList.map(m => m.id);
-      await supabase.from('guests').update({ status_envio: true }).in('id', ids);
+    const ids = familyMembersList && familyMembersList.length > 1 ? familyMembersList.map(m => m.id) : [guest.id];
+    try {
+      await adminRequest('guest.sent', { ids });
       setGuests(guests.map(g => ids.includes(g.id) ? { ...g, status_envio: true } : g));
-    } else {
-      await supabase.from('guests').update({ status_envio: true }).eq('id', guest.id);
-      setGuests(guests.map(g => g.id === guest.id ? { ...g, status_envio: true } : g));
-    }
+    } catch (error) { alert(error.message); return; }
 
     window.open(`https://wa.me/55${cleanPhone}?text=${message}`, '_blank');
   };
