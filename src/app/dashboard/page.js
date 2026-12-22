@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { QRCodeSVG } from 'qrcode.react';
 import * as XLSX from 'xlsx';
-import { Trash2, CheckCircle, Clock, Send, Users, User, UserPlus, ChevronDown, ChevronUp, XCircle, Edit3, QrCode, LogOut, Shield, Filter, Printer, Sparkles, Flower2, Check, AlertTriangle, UserCheck, UserX, Award, Bookmark, FileSpreadsheet, Eye } from 'lucide-react';
+import { Trash2, CheckCircle, Clock, Send, Users, User, UserPlus, ChevronDown, ChevronUp, XCircle, Edit3, QrCode, LogOut, Shield, Filter, Printer, Sparkles, Flower2, Check, AlertTriangle, UserCheck, UserX, Award, Bookmark, FileSpreadsheet, Eye, LayoutGrid } from 'lucide-react';
 
 export default function Dashboard() {
   const router = useRouter();
@@ -18,6 +18,7 @@ export default function Dashboard() {
   
   // Modals de Relatório (Excel & Pré-visualização para Impressão)
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [isInviteMapOpen, setIsInviteMapOpen] = useState(false);
   const [printPreviewData, setPrintPreviewData] = useState(null);
   const [printPreviewTitle, setPrintPreviewTitle] = useState('');
 
@@ -495,6 +496,25 @@ export default function Dashboard() {
     return tipo === 'POSSIBILIDADE';
   });
 
+  const inviteMapItems = guests.map((guest) => {
+    const status = (guest.attendance_status || (guest.confirmed ? 'confirmado' : 'pendente')).toLowerCase();
+    const sent = Boolean(guest.status_envio);
+    const mapStatus = !sent ? 'nao-enviado' : status === 'confirmado' ? 'confirmado' : status === 'recusado' ? 'recusado' : 'pendente';
+    return { guest, mapStatus };
+  });
+  const inviteMapCounts = {
+    confirmado: inviteMapItems.filter(item => item.mapStatus === 'confirmado').length,
+    pendente: inviteMapItems.filter(item => item.mapStatus === 'pendente').length,
+    recusado: inviteMapItems.filter(item => item.mapStatus === 'recusado').length,
+    'nao-enviado': inviteMapItems.filter(item => item.mapStatus === 'nao-enviado').length
+  };
+  const inviteMapStyles = {
+    confirmado: { color: 'bg-emerald-500', label: 'Enviado E Confirmado' },
+    pendente: { color: 'bg-violet-500', label: 'Enviado, Aguardando Confirmação' },
+    recusado: { color: 'bg-red-500', label: 'Enviado E Recusado' },
+    'nao-enviado': { color: 'bg-amber-400', label: 'Convite Ainda Não Enviado' }
+  };
+
   // --- MÉTRICAS ---
   const sourceGuestsForMetrics = activeFilters.length > 0 ? filteredGuests : guests;
 
@@ -584,6 +604,9 @@ export default function Dashboard() {
           <div className="flex gap-2 flex-wrap">
             <button onClick={() => router.push('/dashboard/users')} className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all">
               <Users size={14} /> Utilizadores
+            </button>
+            <button onClick={() => setIsInviteMapOpen(true)} className="bg-blue-100 hover:bg-blue-200 text-blue-900 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all" title="Abrir Mapa Dos Convites" aria-label="Abrir Mapa Dos Convites">
+              <LayoutGrid size={14} /> Mapa Dos Convites
             </button>
             <button onClick={() => setIsReportModalOpen(true)} className="bg-slate-900 hover:bg-slate-800 text-amber-200 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all border border-amber-500/40">
               <FileSpreadsheet size={14} /> Relatórios & Excel
@@ -703,6 +726,50 @@ export default function Dashboard() {
               </div>
               <button onClick={() => setIsReportModalOpen(false)} className="w-full bg-gray-100 text-slate-600 py-2.5 rounded-xl text-xs font-bold mt-2">Fechar</button>
             </div>
+          </div>
+        )}
+
+        {isInviteMapOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-6" onClick={(event) => { if (event.target === event.currentTarget) setIsInviteMapOpen(false); }}>
+            <section role="dialog" aria-modal="true" aria-labelledby="invite-map-title" className="w-full max-w-5xl max-h-[92vh] overflow-hidden rounded-3xl border border-blue-200 bg-white shadow-2xl">
+              <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4 sm:px-7">
+                <div>
+                  <h2 id="invite-map-title" className="text-xl font-bold text-slate-900">Mapa Dos Convites</h2>
+                  <p className="mt-1 text-sm text-slate-600">{inviteMapItems.length} convidados na lista. Cada quadrado representa uma pessoa.</p>
+                </div>
+                <button type="button" onClick={() => setIsInviteMapOpen(false)} className="flex h-10 w-10 min-h-10 items-center justify-center rounded-full bg-slate-200 text-slate-700 hover:bg-slate-300" title="Fechar Mapa Dos Convites" aria-label="Fechar Mapa Dos Convites">
+                  <XCircle size={19} />
+                </button>
+              </header>
+              <div className="max-h-[calc(92vh-88px)] space-y-6 overflow-y-auto p-5 sm:p-7">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {Object.entries(inviteMapStyles).map(([status, config]) => (
+                    <div key={status} className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+                      <span className={`h-4 w-4 shrink-0 rounded ${config.color}`} aria-hidden="true" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold leading-tight text-slate-700">{config.label}</div>
+                        <div className="mt-1 text-lg font-bold leading-none text-slate-900">{inviteMapCounts[status]}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
+                  <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-600">Convidados</div>
+                  {inviteMapItems.length === 0 ? (
+                    <p className="py-8 text-center text-sm text-slate-500">Nenhum convidado cadastrado.</p>
+                  ) : (
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(34px,1fr))] gap-2 sm:grid-cols-[repeat(auto-fill,minmax(40px,1fr))] sm:gap-2.5">
+                      {inviteMapItems.map(({ guest, mapStatus }) => {
+                        const config = inviteMapStyles[mapStatus];
+                        return (
+                          <span key={guest.id} className={`aspect-square rounded-lg border border-white shadow-sm ${config.color}`} title={`${guest.name} — ${config.label}`} aria-label={`${guest.name}: ${config.label}`} />
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
           </div>
         )}
 
