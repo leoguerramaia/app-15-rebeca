@@ -30,7 +30,7 @@ export async function PATCH(request, { params }) {
   if (!validId(id)) return NextResponse.json({ error: 'Convite inválido.' }, { status: 404 });
   let body;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Requisição inválida.' }, { status: 400 }); }
-  if (!['confirmado', 'recusado'].includes(body.status)) return NextResponse.json({ error: 'Status inválido.' }, { status: 400 });
+  if (!['confirmado', 'recusado', 'pendente'].includes(body.status)) return NextResponse.json({ error: 'Status inválido.' }, { status: 400 });
 
   const supabase = getAdminClient();
   const { error } = await supabase.from('guests').update({
