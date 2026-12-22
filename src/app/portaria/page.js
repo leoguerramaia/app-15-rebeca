@@ -43,7 +43,8 @@ export default function PortariaPage() {
     };
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await fetch('/api/security/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) });
     localStorage.removeItem('currentUser');
     router.push('/');
   };
