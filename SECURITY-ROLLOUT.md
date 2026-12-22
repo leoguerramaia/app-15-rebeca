@@ -14,9 +14,9 @@ Configure em Preview e Production:
 1. Configure as duas variáveis no projeto Vercel.
 2. Aguarde um build de prévia bem-sucedido nesta branch.
 3. Valide login de administrador e portaria, painel, cadastro e edição de convidados, confirmação pública por link individual, cartão convite em vídeo e leitura do QR na portaria.
-4. Depois da validação, aplique a migration em `supabase/migrations/20261222010000_enable_private_guest_and_user_tables.sql`.
-5. Confira no Supabase Security Advisor que RLS está ativo e que anon/authenticated não têm acesso às tabelas.
-6. Integre na branch principal.
+4. Integre as rotas seguras na branch principal e aguarde o deploy de Production ficar pronto. Isso evita deixar o site atual sem acesso às tabelas durante a troca.
+5. Depois que Production estiver pronto, aplique a migration em `supabase/migrations/20261222010000_enable_private_guest_and_user_tables.sql`.
+6. Confira no Supabase Security Advisor que RLS está ativo e que anon/authenticated não têm acesso às tabelas.
 
 A migration bloqueia o acesso direto da chave pública às tabelas `guests` e `system_users`. As rotas de servidor continuam com acesso privado usando a chave de serviço. Não aplique a migration antes do deploy das rotas e da configuração das variáveis.
 
