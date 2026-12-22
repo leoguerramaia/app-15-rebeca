@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
+import { getAdminSession } from '@/lib/server-security';
 
 export async function POST(request) {
+  const user = await getAdminSession(request, ['admin']);
+  if (!user) return NextResponse.json({ success: false, error: 'Sessão inválida.' }, { status: 401 });
   try {
     const { phone, code } = await request.json();
     
