@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { randomBytes } from 'node:crypto';
 import { getAdminClient, getAdminSession, hashPassword } from '@/lib/server-security';
 
 function fail(message, status = 400) { return NextResponse.json({ error: message }, { status }); }
@@ -139,6 +140,14 @@ export async function POST(request) {
         const { error } = await supabase.from('system_users').update(patch).eq('id', body.id);
         if (error) throw error;
         return NextResponse.json({ ok: true });
+      }
+      case 'user.reset-password': {
+        const password = randomBytes(12).toString('base64url');
+        const { error } = await supabase.from('system_users').update({
+          password: null, password_hash: hashPassword(password)
+        }).eq('id', body.id);
+        if (error) throw error;
+        return NextResponse.json({ password });
       }
       case 'user.delete': {
         const { error } = await supabase.from('system_users').delete().eq('id', body.id);
